@@ -1,0 +1,1047 @@
+// ============================================================================
+// CONFIGURAÇÃO DO FIREBASE (ArcadeZoneGames)
+// ============================================================================
+const firebaseConfig = {
+    apiKey: "AIzaSyD0va-efrg1Vg_vamwIGu3umVPTjdXER28",
+    authDomain: "arcadezonegames.firebaseapp.com",
+    databaseURL: "https://arcadezonegames-default-rtdb.firebaseio.com",
+    projectId: "arcadezonegames",
+    storageBucket: "arcadezonegames.firebasestorage.app",
+    messagingSenderId: "941715783391",
+    appId: "1:941715783391:web:7446b058e5577e702e336a",
+    measurementId: "G-6PDF8EGJHX"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+// Imagens SVG oficiais das peças (estilo Chess.com / Wikimedia)
+const PIECE_IMAGES = {
+    wP: "https://upload.wikimedia.org/wikipedia/commons/4/45/Chess_plt45.svg",
+    wR: "https://upload.wikimedia.org/wikipedia/commons/7/72/Chess_rlt45.svg",
+    wN: "https://upload.wikimedia.org/wikipedia/commons/7/70/Chess_nlt45.svg",
+    wB: "https://upload.wikimedia.org/wikipedia/commons/b/b1/Chess_blt45.svg",
+    wQ: "https://upload.wikimedia.org/wikipedia/commons/1/15/Chess_qlt45.svg",
+    wK: "https://upload.wikimedia.org/wikipedia/commons/4/42/Chess_klt45.svg",
+    bP: "https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg",
+    bR: "https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg",
+    bN: "https://upload.wikimedia.org/wikipedia/commons/e/ef/Chess_ndt45.svg",
+    bB: "https://upload.wikimedia.org/wikipedia/commons/9/98/Chess_bdt45.svg",
+    bQ: "https://upload.wikimedia.org/wikipedia/commons/4/47/Chess_qdt45.svg",
+    bK: "https://upload.wikimedia.org/wikipedia/commons/f/f0/Chess_kdt45.svg"
+};
+
+// ============================================================================
+// ESTADO GLOBAL DO JOGO E USUÁRIO
+// ============================================================================
+let game = new Chess();
+let currentUser = null;
+let userProfile = null;
+
+let gameMode = "offline"; // 'offline' | 'online'
+let playerColor = "w";    // 'w' | 'b'
+let boardOrientation = "w";
+let selectedSquare = null;
+let legalMovesForSelected = [];
+let pendingPromotion = null;
+let lastMove = null;
+
+// Relógios
+let whiteTime = 600;
+let blackTime = 600;
+let clockInterval = null;
+let gameActive = true;
+
+// Online PvP
+let currentMatchId = null;
+let currentMatchRef = null;
+let opponentData = null;
+let incomingChallenge = null;
+
+// ============================================================================
+// UTILITÁRIOS E SONS
+// ============================================================================
+function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+function playMoveSound(isCapture = false) {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = isCapture ? "sawtooth" : "sine";
+        osc.frequency.setValueAtTime(isCapture ? 220 : 480, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.08);
+    } catch (e) {}
+}
+
+function formatClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, "0");
+    const r = String(s % 60).padStart(2, "0");
+    return `${m}:${r}`;
+}
+
+function switchSection(sec) {
+    ["play", "friends", "leaderboard", "profile"].forEach(id => {
+        document.getElementById(`sec-${id}`).classList.add("hidden");
+        const nav = document.getElementById(`nav-${id}`);
+        nav.classList.remove("bg-[#2c2a26]", "text-white");
+        nav.classList.add("text-zinc-400");
+    });
+    document.getElementById(`sec-${sec}`).classList.remove("hidden");
+    const activeNav = document.getElementById(`nav-${sec}`);
+    activeNav.classList.add("bg-[#2c2a26]", "text-white");
+    activeNav.classList.remove("text-zinc-400");
+
+    if (sec === "leaderboard") loadLeaderboard();
+    if (sec === "profile") renderProfileSection();
+    if (sec === "friends") loadFriendsAndRequests();
+}
+
+// ============================================================================
+// AUTENTICAÇÃO (GOOGLE + E-MAIL/SENHA) & PERFIL
+// ============================================================================
+function openAuthModal() { document.getElementById("auth-modal").classList.remove("hidden"); }
+function closeAuthModal() { document.getElementById("auth-modal").classList.add("hidden"); }
+
+async function loginWithGoogle() {
+    try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(provider);
+        closeAuthModal();
+        showToast("Conectado com Google!");
+    } catch (err) {
+        showToast("Erro no login Google: " + err.message);
+    }
+}
+
+async function registerWithEmail() {
+    const username = document.getElementById("auth-username").value.trim();
+    const email = document.getElementById("auth-email").value.trim();
+    const pass = document.getElementById("auth-password").value;
+    if (!username || !email || pass.length < 6) {
+        showToast("Preencha nome, e-mail e senha (mín. 6 caracteres).");
+        return;
+    }
+    try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        await cred.user.updateProfile({ displayName: username });
+        await ensureUserProfile(cred.user, username);
+        closeAuthModal();
+        showToast("Conta criada com sucesso!");
+    } catch (err) {
+        showToast("Erro ao criar conta: " + err.message);
+    }
+}
+
+async function loginWithEmail() {
+    const email = document.getElementById("auth-email").value.trim();
+    const pass = document.getElementById("auth-password").value;
+    if (!email || !pass) return showToast("Informe e-mail e senha.");
+    try {
+        await auth.signInWithEmailAndPassword(email, pass);
+        closeAuthModal();
+        showToast("Bem-vindo de volta!");
+    } catch (err) {
+        showToast("E-mail ou senha incorretos.");
+    }
+}
+
+function logoutChess() {
+    if (currentUser) {
+        db.ref(`chess_users/${currentUser.uid}/online`).set(false);
+    }
+    auth.signOut();
+    showToast("Você saiu da conta.");
+}
+
+async function ensureUserProfile(user, forcedName = null) {
+    const ref = db.ref(`chess_users/${user.uid}`);
+    const snap = await ref.once("value");
+    if (!snap.exists()) {
+        const name = forcedName || user.displayName || user.email.split("@")[0];
+        const avatar = user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`;
+        const initialProfile = {
+            uid: user.uid,
+            name: name,
+            email: user.email,
+            avatar: avatar,
+            elo: 800,
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            online: true
+        };
+        await ref.set(initialProfile);
+        userProfile = initialProfile;
+    } else {
+        userProfile = snap.val();
+        await ref.update({ online: true });
+    }
+
+    // Presença online/offline automática
+    const statusRef = db.ref(`chess_users/${user.uid}/online`);
+    statusRef.onDisconnect().set(false);
+
+    // Ouvir atualizações no próprio perfil
+    ref.on("value", s => {
+        if (s.exists()) {
+            userProfile = s.val();
+            updateUserUI();
+        }
+    });
+
+    // Ouvir pedidos de amizade e desafios
+    listenIncomingChallenges();
+    loadFriendsAndRequests();
+}
+
+auth.onAuthStateChanged(async (user) => {
+    currentUser = user;
+    if (user) {
+        await ensureUserProfile(user);
+        document.getElementById("sidebar-guest").classList.add("hidden");
+        document.getElementById("sidebar-user").classList.remove("hidden");
+    } else {
+        userProfile = null;
+        document.getElementById("sidebar-guest").classList.remove("hidden");
+        document.getElementById("sidebar-user").classList.add("hidden");
+        updateUserUI();
+    }
+    renderProfileSection();
+});
+
+function updateUserUI() {
+    if (userProfile) {
+        document.getElementById("sb-avatar").src = userProfile.avatar;
+        document.getElementById("sb-name").textContent = userProfile.name;
+        document.getElementById("sb-elo").textContent = userProfile.elo;
+
+        document.getElementById("my-avatar").src = userProfile.avatar;
+        document.getElementById("my-name").textContent = userProfile.name;
+        document.getElementById("my-elo-badge").textContent = userProfile.elo;
+    } else {
+        document.getElementById("my-avatar").src = "https://api.dicebear.com/7.x/avataaars/svg?seed=Guest";
+        document.getElementById("my-name").textContent = "Você (Convidado)";
+        document.getElementById("my-elo-badge").textContent = "800";
+    }
+}
+
+function renderProfileSection() {
+    const box = document.getElementById("profile-container");
+    if (!userProfile) {
+        box.innerHTML = `
+            <div class="text-center space-y-3">
+                <div class="text-4xl">🔒</div>
+                <h3 class="text-base font-black text-white">Entre na sua conta ArcadeChess</h3>
+                <p class="text-xs text-zinc-400">Para salvar seu ELO, personalizar sua foto e adicionar amigos, entre com Google ou crie uma conta.</p>
+                <button onclick="openAuthModal()" class="w-full bg-[#81b64c] text-black font-black py-3 rounded-xl text-xs uppercase">Entrar / Criar Conta</button>
+            </div>
+        `;
+        return;
+    }
+
+    box.innerHTML = `
+        <div class="text-center space-y-2">
+            <div class="relative w-24 h-24 mx-auto">
+                <img src="${userProfile.avatar}" class="w-24 h-24 rounded-2xl object-cover border-2 border-[#81b64c]">
+                <label class="absolute -bottom-2 -right-2 bg-[#81b64c] text-black font-black px-2 py-1 rounded-lg text-[10px] cursor-pointer shadow">
+                    📷 Foto
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadNewAvatar(event)">
+                </label>
+            </div>
+            <div class="text-xs text-zinc-400">${userProfile.email}</div>
+            <div class="inline-block bg-[#81b64c]/20 text-[#81b64c] px-3 py-1 rounded-full text-xs font-black">ELO: ${userProfile.elo}</div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center bg-[#181614] p-3 rounded-xl border border-[#33312e]">
+            <div><div class="text-sm font-black text-emerald-400">${userProfile.wins || 0}</div><div class="text-[10px] text-zinc-400">Vitórias</div></div>
+            <div><div class="text-sm font-black text-zinc-300">${userProfile.draws || 0}</div><div class="text-[10px] text-zinc-400">Empates</div></div>
+            <div><div class="text-sm font-black text-red-400">${userProfile.losses || 0}</div><div class="text-[10px] text-zinc-400">Derrotas</div></div>
+        </div>
+
+        <div class="space-y-2">
+            <label class="block text-[11px] font-bold text-zinc-400 uppercase">Nome de Exibição</label>
+            <input type="text" id="edit-chess-name" value="${userProfile.name}" class="w-full bg-[#181614] border border-[#33312e] rounded-xl px-3 py-2 text-xs text-white">
+            <button onclick="saveChessProfile()" class="w-full bg-[#81b64c] hover:bg-[#95c95e] text-black font-black py-2.5 rounded-xl text-xs uppercase">Salvar Alterações</button>
+        </div>
+    `;
+}
+
+function uploadNewAvatar(event) {
+    const file = event.target.files[0];
+    if (!file || !currentUser) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = async function() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 160; canvas.height = 160;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, 160, 160);
+            const compressed = canvas.toDataURL("image/jpeg", 0.8);
+            await db.ref(`chess_users/${currentUser.uid}/avatar`).set(compressed);
+            showToast("Foto de perfil atualizada!");
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+async function saveChessProfile() {
+    const newName = document.getElementById("edit-chess-name").value.trim();
+    if (!newName || !currentUser) return;
+    await db.ref(`chess_users/${currentUser.uid}/name`).set(newName);
+    showToast("Nome atualizado!");
+}
+
+// ============================================================================
+// RENDERIZAÇÃO DO TABULEIRO E INTERAÇÃO
+// ============================================================================
+function renderBoard() {
+    const boardEl = document.getElementById("chess-board");
+    boardEl.innerHTML = "";
+
+    const ranks = boardOrientation === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
+    const files = boardOrientation === "w" ? ["a", "b", "c", "d", "e", "f", "g", "h"] : ["h", "g", "f", "e", "d", "c", "b", "a"];
+
+    const inCheck = game.in_check();
+    const turn = game.turn();
+
+    ranks.forEach((rank, rIdx) => {
+        files.forEach((file, fIdx) => {
+            const sq = `${file}${rank}`;
+            const piece = game.get(sq);
+            const isLight = (rIdx + fIdx) % 2 === 0;
+
+            const div = document.createElement("div");
+            div.className = `relative flex items-center justify-center cursor-pointer ${isLight ? "sq-light" : "sq-dark"}`;
+
+            if (selectedSquare === sq) div.classList.add("sq-selected");
+            if (lastMove && (lastMove.from === sq || lastMove.to === sq)) div.classList.add("sq-last");
+            if (inCheck && piece && piece.type === "k" && piece.color === turn) div.classList.add("sq-check");
+
+            // Coordenadas nas bordas
+            if (fIdx === 0) {
+                const rLabel = document.createElement("span");
+                rLabel.className = `absolute top-0.5 left-1 text-[9px] font-black ${isLight ? "text-[#739552]" : "text-[#ebecd0]"}`;
+                rLabel.textContent = rank;
+                div.appendChild(rLabel);
+            }
+            if (rIdx === 7) {
+                const fLabel = document.createElement("span");
+                fLabel.className = `absolute bottom-0.5 right-1 text-[9px] font-black ${isLight ? "text-[#739552]" : "text-[#ebecd0]"}`;
+                fLabel.textContent = file;
+                div.appendChild(fLabel);
+            }
+
+            if (piece) {
+                const img = document.createElement("img");
+                img.src = PIECE_IMAGES[`${piece.color}${piece.type.toUpperCase()}`];
+                img.className = "piece-img";
+                div.appendChild(img);
+            }
+
+            // Indicador de lance legal
+            const isTarget = legalMovesForSelected.some(m => m.to === sq);
+            if (isTarget) {
+                const marker = document.createElement("div");
+                marker.className = piece ? "legal-capture absolute" : "legal-dot absolute";
+                div.appendChild(marker);
+            }
+
+            div.onclick = () => onSquareClick(sq);
+            boardEl.appendChild(div);
+        });
+    });
+
+    updateMoveHistoryUI();
+}
+
+function onSquareClick(sq) {
+    if (!gameActive) return;
+    if (game.turn() !== playerColor) return;
+
+    // Se clicou em um destino válido
+    const moveObj = legalMovesForSelected.find(m => m.to === sq);
+    if (moveObj) {
+        if (moveObj.flags.includes("p")) {
+            pendingPromotion = { from: selectedSquare, to: sq };
+            document.getElementById("promo-overlay").classList.remove("hidden");
+            return;
+        }
+        executeMove(selectedSquare, sq, "q");
+        return;
+    }
+
+    // Selecionar peça própria
+    const piece = game.get(sq);
+    if (piece && piece.color === playerColor) {
+        selectedSquare = sq;
+        legalMovesForSelected = game.moves({ square: sq, verbose: true });
+    } else {
+        selectedSquare = null;
+        legalMovesForSelected = [];
+    }
+    renderBoard();
+}
+
+function confirmPromotion(pieceType) {
+    document.getElementById("promo-overlay").classList.add("hidden");
+    if (pendingPromotion) {
+        executeMove(pendingPromotion.from, pendingPromotion.to, pieceType);
+        pendingPromotion = null;
+    }
+}
+
+function executeMove(from, to, promotion = "q") {
+    const move = game.move({ from, to, promotion });
+    if (!move) return;
+
+    lastMove = { from: move.from, to: move.to };
+    selectedSquare = null;
+    legalMovesForSelected = [];
+    playMoveSound(Boolean(move.captured));
+    renderBoard();
+
+    if (gameMode === "online" && currentMatchRef) {
+        currentMatchRef.update({
+            fen: game.fen(),
+            lastMove: lastMove,
+            turn: game.turn(),
+            whiteTime: whiteTime,
+            blackTime: blackTime
+        });
+    }
+
+    if (checkGameOver()) return;
+
+    if (gameMode === "offline" && game.turn() !== playerColor) {
+        document.getElementById("game-status-text").textContent = "Bot Arcade está pensando...";
+        setTimeout(makeBotMove, 350);
+    } else {
+        updateTurnStatus();
+    }
+}
+
+function updateTurnStatus() {
+    const el = document.getElementById("game-status-text");
+    if (!gameActive) return;
+    const isMyTurn = game.turn() === playerColor;
+    el.textContent = isMyTurn ? "Sua vez de jogar!" : "Aguardando oponente...";
+    el.className = isMyTurn ? "text-xs font-black text-[#81b64c]" : "text-xs font-bold text-yellow-400";
+}
+
+function updateMoveHistoryUI() {
+    const histEl = document.getElementById("move-history");
+    const history = game.history();
+    let html = "";
+    for (let i = 0; i < history.length; i += 2) {
+        const num = Math.floor(i / 2) + 1;
+        html += `<div><span class="text-zinc-500">${num}.</span> ${history[i]}</div><div>${history[i + 1] || ""}</div>`;
+    }
+    histEl.innerHTML = html;
+    histEl.scrollTop = histEl.scrollHeight;
+}
+
+function flipBoard() {
+    boardOrientation = boardOrientation === "w" ? "b" : "w";
+    renderBoard();
+}
+
+// ============================================================================
+// MOTOR DE IA OFFLINE (MINIMAX + ALPHA-BETA PRUNING)
+// ============================================================================
+const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+function evaluateBoard(chessInstance) {
+    const board = chessInstance.board();
+    let total = 0;
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (!p) continue;
+            let val = PIECE_VALUES[p.type];
+            // Bônus por controle do centro
+            if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 25;
+            total += p.color === "w" ? val : -val;
+        }
+    }
+    return total;
+}
+
+function minimax(chessInstance, depth, alpha, beta, isMaximizing) {
+    if (depth === 0 || chessInstance.game_over()) {
+        return evaluateBoard(chessInstance);
+    }
+    const moves = chessInstance.moves();
+    if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (const m of moves) {
+            chessInstance.move(m);
+            const ev = minimax(chessInstance, depth - 1, alpha, beta, false);
+            chessInstance.undo();
+            maxEval = Math.max(maxEval, ev);
+            alpha = Math.max(alpha, ev);
+            if (beta <= alpha) break;
+        }
+        return maxEval;
+    } else {
+        let minEval = Infinity;
+        for (const m of moves) {
+            chessInstance.move(m);
+            const ev = minimax(chessInstance, depth - 1, alpha, beta, true);
+            chessInstance.undo();
+            minEval = Math.min(minEval, ev);
+            beta = Math.min(beta, ev);
+            if (beta <= alpha) break;
+        }
+        return minEval;
+    }
+}
+
+function makeBotMove() {
+    if (!gameActive || game.game_over()) return;
+    const level = parseInt(document.getElementById("bot-level").value);
+    const moves = game.moves({ verbose: true });
+    if (moves.length === 0) return;
+
+    let chosenMove = null;
+    if (level === 1 && Math.random() < 0.55) {
+        chosenMove = moves[Math.floor(Math.random() * moves.length)];
+    } else {
+        const depth = level >= 3 ? 3 : 2;
+        const botIsWhite = game.turn() === "w";
+        let bestVal = botIsWhite ? -Infinity : Infinity;
+
+        // Embaralha para variar aberturas
+        moves.sort(() => Math.random() - 0.5);
+
+        for (const m of moves) {
+            game.move(m);
+            const val = minimax(game, depth - 1, -Infinity, Infinity, !botIsWhite);
+            game.undo();
+            if (botIsWhite ? val > bestVal : val < bestVal) {
+                bestVal = val;
+                chosenMove = m;
+            }
+        }
+    }
+
+    if (chosenMove) {
+        game.move(chosenMove);
+        lastMove = { from: chosenMove.from, to: chosenMove.to };
+        playMoveSound(Boolean(chosenMove.captured));
+        renderBoard();
+        if (!checkGameOver()) updateTurnStatus();
+    }
+}
+
+// ============================================================================
+// CONTROLE DE RELÓGIO E FIM DE PARTIDA (COM CÁLCULO DE ELO)
+// ============================================================================
+function startClocks() {
+    clearInterval(clockInterval);
+    clockInterval = setInterval(() => {
+        if (!gameActive) return;
+        if (game.turn() === "w") {
+            whiteTime--;
+            if (whiteTime <= 0) handleTimeout("w");
+        } else {
+            blackTime--;
+            if (blackTime <= 0) handleTimeout("b");
+        }
+        updateClockUI();
+    }, 1000);
+}
+
+function updateClockUI() {
+    const myT = playerColor === "w" ? whiteTime : blackTime;
+    const oppT = playerColor === "w" ? blackTime : whiteTime;
+    document.getElementById("my-clock").textContent = formatClock(myT);
+    document.getElementById("opp-clock").textContent = formatClock(oppT);
+}
+
+function handleTimeout(loserColor) {
+    gameActive = false;
+    clearInterval(clockInterval);
+    const iWon = loserColor !== playerColor;
+    finishMatch(iWon ? "win" : "loss", "Tempo esgotado!");
+}
+
+function checkGameOver() {
+    if (!game.game_over()) return false;
+    gameActive = false;
+    clearInterval(clockInterval);
+
+    if (game.in_checkmate()) {
+        const winnerColor = game.turn() === "w" ? "b" : "w";
+        const iWon = winnerColor === playerColor;
+        finishMatch(iWon ? "win" : "loss", "Xeque-mate!");
+    } else {
+        finishMatch("draw", "Empate!");
+    }
+    return true;
+}
+
+function resignGame() {
+    if (!gameActive) return;
+    gameActive = false;
+    clearInterval(clockInterval);
+    if (gameMode === "online" && currentMatchRef) {
+        currentMatchRef.update({ resignedBy: playerColor });
+    }
+    finishMatch("loss", "Você desistiu da partida.");
+}
+
+async function finishMatch(result, reason) {
+    const statusEl = document.getElementById("game-status-text");
+    let label = result === "win" ? `🏆 Vitória! (${reason})` : (result === "loss" ? `💀 Derrota (${reason})` : `🤝 ${reason}`);
+    statusEl.textContent = label;
+    statusEl.className = "text-xs font-black text-amber-400";
+    showToast(label);
+
+    // Atualiza ELO apenas em partidas Online com usuário logado
+    if (gameMode === "online" && currentUser && userProfile && opponentData) {
+        const K = 32;
+        const myElo = userProfile.elo || 800;
+        const oppElo = opponentData.elo || 800;
+        const expected = 1 / (1 + Math.pow(10, (oppElo - myElo) / 400));
+        const score = result === "win" ? 1 : (result === "draw" ? 0.5 : 0);
+        const delta = Math.round(K * (score - expected));
+        const newElo = Math.max(100, myElo + delta);
+
+        const updates = { elo: newElo };
+        if (result === "win") updates.wins = (userProfile.wins || 0) + 1;
+        if (result === "loss") updates.losses = (userProfile.losses || 0) + 1;
+        if (result === "draw") updates.draws = (userProfile.draws || 0) + 1;
+
+        await db.ref(`chess_users/${currentUser.uid}`).update(updates);
+        showToast(`ELO: ${myElo} → ${newElo} (${delta >= 0 ? "+" + delta : delta})`);
+    }
+}
+
+// ============================================================================
+// MODOS DE JOGO: OFFLINE & MATCHMAKING ONLINE PVP
+// ============================================================================
+function setPlayModeTab(tab) {
+    document.getElementById("panel-offline").classList.toggle("hidden", tab !== "offline");
+    document.getElementById("panel-online").classList.toggle("hidden", tab !== "online");
+    document.getElementById("tab-mode-offline").className = tab === "offline"
+        ? "flex-1 py-2 rounded-lg text-xs font-black bg-[#33312e] text-white"
+        : "flex-1 py-2 rounded-lg text-xs font-black text-zinc-400";
+    document.getElementById("tab-mode-online").className = tab === "online"
+        ? "flex-1 py-2 rounded-lg text-xs font-black bg-[#33312e] text-white"
+        : "flex-1 py-2 rounded-lg text-xs font-black text-zinc-400";
+}
+
+function startOfflineGame() {
+    if (currentMatchRef) currentMatchRef.off();
+    currentMatchId = null;
+    gameMode = "offline";
+    document.getElementById("match-chat-box").classList.add("hidden");
+
+    const lvlSelect = document.getElementById("bot-level");
+    const botLabel = lvlSelect.options[lvlSelect.selectedIndex].text;
+    const botElos = { "1": 600, "2": 1200, "3": 1700, "4": 2200 };
+
+    document.getElementById("opp-name").textContent = `Bot (${botLabel.split(" ")[1]})`;
+    document.getElementById("opp-elo-badge").textContent = botElos[lvlSelect.value];
+    document.getElementById("opp-avatar").src = `https://api.dicebear.com/7.x/bottts/svg?seed=Bot${lvlSelect.value}`;
+
+    playerColor = document.getElementById("player-color-select").value;
+    boardOrientation = playerColor;
+    const sec = parseInt(document.getElementById("offline-time-select").value);
+    whiteTime = sec; blackTime = sec;
+
+    game = new Chess();
+    lastMove = null;
+    selectedSquare = null;
+    legalMovesForSelected = [];
+    gameActive = true;
+
+    updateClockUI();
+    renderBoard();
+    startClocks();
+    updateTurnStatus();
+
+    if (playerColor === "b") {
+        setTimeout(makeBotMove, 400);
+    }
+}
+
+async function findOnlineMatch() {
+    if (!currentUser || !userProfile) {
+        openAuthModal();
+        showToast("Faça login para jogar partidas ranqueadas online!");
+        return;
+    }
+
+    const timeControl = parseInt(document.getElementById("online-time-select").value);
+    const queueRef = db.ref(`chess_queue/${timeControl}`);
+    document.getElementById("btn-find-match").classList.add("hidden");
+    document.getElementById("btn-cancel-match").classList.remove("hidden");
+    document.getElementById("online-status-msg").textContent = "Procurando adversário na fila...";
+
+    const snap = await queueRef.once("value");
+    let matchedEntry = null;
+    snap.forEach(child => {
+        const val = child.val();
+        if (val.uid !== currentUser.uid && !matchedEntry) {
+            matchedEntry = { key: child.key, ...val };
+        }
+    });
+
+    if (matchedEntry) {
+        await queueRef.child(matchedEntry.key).remove();
+        const matchId = `match_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+        const matchData = {
+            id: matchId,
+            fen: new Chess().fen(),
+            turn: "w",
+            timeControl: timeControl,
+            whiteTime: timeControl,
+            blackTime: timeControl,
+            white: { uid: matchedEntry.uid, name: matchedEntry.name, avatar: matchedEntry.avatar, elo: matchedEntry.elo },
+            black: { uid: currentUser.uid, name: userProfile.name, avatar: userProfile.avatar, elo: userProfile.elo }
+        };
+        await db.ref(`chess_matches/${matchId}`).set(matchData);
+        await db.ref(`chess_user_active_match/${matchedEntry.uid}`).set(matchId);
+        joinOnlineMatch(matchId);
+    } else {
+        const myEntryRef = queueRef.push({
+            uid: currentUser.uid,
+            name: userProfile.name,
+            avatar: userProfile.avatar,
+            elo: userProfile.elo
+        });
+        myEntryRef.onDisconnect().remove();
+
+        db.ref(`chess_user_active_match/${currentUser.uid}`).on("value", s => {
+            if (s.exists()) {
+                const mId = s.val();
+                db.ref(`chess_user_active_match/${currentUser.uid}`).off();
+                db.ref(`chess_user_active_match/${currentUser.uid}`).remove();
+                joinOnlineMatch(mId);
+            }
+        });
+    }
+}
+
+function cancelMatchmaking() {
+    if (!currentUser) return;
+    [60, 180, 600].forEach(t => {
+        db.ref(`chess_queue/${t}`).once("value", s => {
+            s.forEach(c => { if (c.val().uid === currentUser.uid) c.ref.remove(); });
+        });
+    });
+    db.ref(`chess_user_active_match/${currentUser.uid}`).off();
+    document.getElementById("btn-find-match").classList.remove("hidden");
+    document.getElementById("btn-cancel-match").classList.add("hidden");
+    document.getElementById("online-status-msg").textContent = "Busca cancelada.";
+}
+
+async function joinOnlineMatch(matchId) {
+    switchSection("play");
+    setPlayModeTab("online");
+    document.getElementById("btn-find-match").classList.remove("hidden");
+    document.getElementById("btn-cancel-match").classList.add("hidden");
+    document.getElementById("online-status-msg").textContent = "Partida em andamento!";
+    document.getElementById("match-chat-box").classList.remove("hidden");
+    document.getElementById("match-chat-messages").innerHTML = "";
+
+    if (currentMatchRef) currentMatchRef.off();
+    currentMatchId = matchId;
+    currentMatchRef = db.ref(`chess_matches/${matchId}`);
+
+    const snap = await currentMatchRef.once("value");
+    const m = snap.val();
+    if (!m) return;
+
+    gameMode = "online";
+    playerColor = m.white.uid === currentUser.uid ? "w" : "b";
+    boardOrientation = playerColor;
+    opponentData = playerColor === "w" ? m.black : m.white;
+
+    document.getElementById("opp-name").textContent = opponentData.name;
+    document.getElementById("opp-elo-badge").textContent = opponentData.elo;
+    document.getElementById("opp-avatar").src = opponentData.avatar;
+
+    game = new Chess(m.fen);
+    whiteTime = m.whiteTime;
+    blackTime = m.blackTime;
+    lastMove = null;
+    gameActive = true;
+
+    updateClockUI();
+    renderBoard();
+    startClocks();
+    updateTurnStatus();
+    showToast(`Partida iniciada contra ${opponentData.name}!`);
+
+    // Sincronizar lances do adversário
+    currentMatchRef.on("value", s => {
+        const data = s.val();
+        if (!data) return;
+        if (data.resignedBy && data.resignedBy !== playerColor && gameActive) {
+            gameActive = false;
+            clearInterval(clockInterval);
+            finishMatch("win", "O oponente desistiu!");
+            return;
+        }
+        if (data.fen !== game.fen()) {
+            game.load(data.fen);
+            lastMove = data.lastMove || null;
+            whiteTime = data.whiteTime;
+            blackTime = data.blackTime;
+            playMoveSound(false);
+            renderBoard();
+            if (!checkGameOver()) updateTurnStatus();
+        }
+    });
+
+    // Sincronizar chat da partida
+    db.ref(`chess_match_chats/${matchId}`).on("child_added", s => {
+        const msg = s.val();
+        const box = document.getElementById("match-chat-messages");
+        box.innerHTML += `<div><b class="text-[#81b64c]">${msg.sender}:</b> <span class="text-zinc-200">${msg.text}</span></div>`;
+        box.scrollTop = box.scrollHeight;
+    });
+}
+
+function sendMatchChat() {
+    const input = document.getElementById("match-chat-input");
+    const text = input.value.trim();
+    if (!text || !currentMatchId || !userProfile) return;
+    db.ref(`chess_match_chats/${currentMatchId}`).push({
+        sender: userProfile.name,
+        text: text
+    });
+    input.value = "";
+}
+
+// ============================================================================
+// SISTEMA DE AMIGOS, DESAFIOS E RANKING GLOBAL
+// ============================================================================
+async function searchPlayers() {
+    const q = document.getElementById("friend-search-input").value.trim().toLowerCase();
+    const resBox = document.getElementById("friend-search-results");
+    if (!q) return;
+
+    const snap = await db.ref("chess_users").once("value");
+    const results = [];
+    snap.forEach(c => {
+        const u = c.val();
+        if (currentUser && u.uid === currentUser.uid) return;
+        if ((u.name && u.name.toLowerCase().includes(q)) || (u.email && u.email.toLowerCase().includes(q))) {
+            results.push(u);
+        }
+    });
+
+    if (results.length === 0) {
+        resBox.innerHTML = `<div class="text-xs text-zinc-500">Nenhum jogador encontrado.</div>`;
+        return;
+    }
+
+    resBox.innerHTML = results.map(u => `
+        <div class="flex items-center justify-between bg-[#181614] p-2.5 rounded-xl border border-[#33312e]">
+            <div class="flex items-center gap-2.5">
+                <img src="${u.avatar}" class="w-8 h-8 rounded-lg object-cover">
+                <div>
+                    <div class="text-xs font-bold text-white">${u.name}</div>
+                    <div class="text-[10px] text-[#81b64c] font-bold">ELO: ${u.elo}</div>
+                </div>
+            </div>
+            <button onclick="sendFriendRequest('${u.uid}')" class="bg-[#81b64c] text-black font-black px-3 py-1.5 rounded-lg text-[11px]">+ Adicionar</button>
+        </div>
+    `).join("");
+}
+
+async function sendFriendRequest(targetUid) {
+    if (!currentUser || !userProfile) return openAuthModal();
+    await db.ref(`chess_friend_requests/${targetUid}/${currentUser.uid}`).set({
+        uid: currentUser.uid,
+        name: userProfile.name,
+        avatar: userProfile.avatar,
+        elo: userProfile.elo
+    });
+    showToast("Pedido de amizade enviado!");
+}
+
+function loadFriendsAndRequests() {
+    if (!currentUser) return;
+
+    // Pedidos recebidos
+    db.ref(`chess_friend_requests/${currentUser.uid}`).on("value", s => {
+        const listEl = document.getElementById("friend-requests-list");
+        const badge = document.getElementById("friend-req-badge");
+        const reqs = [];
+        s.forEach(c => reqs.push(c.val()));
+
+        if (reqs.length > 0) {
+            badge.textContent = reqs.length;
+            badge.classList.remove("hidden");
+            listEl.innerHTML = reqs.map(r => `
+                <div class="flex items-center justify-between bg-[#181614] p-2.5 rounded-xl border border-[#81b64c]/40">
+                    <div class="flex items-center gap-2">
+                        <img src="${r.avatar}" class="w-7 h-7 rounded-lg">
+                        <span class="font-bold text-white">${r.name}</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button onclick="acceptFriend('${r.uid}')" class="bg-[#81b64c] text-black font-black px-2.5 py-1 rounded">Aceitar</button>
+                        <button onclick="rejectFriend('${r.uid}')" class="bg-zinc-700 text-white px-2.5 py-1 rounded">Recusar</button>
+                    </div>
+                </div>
+            `).join("");
+        } else {
+            badge.classList.add("hidden");
+            listEl.innerHTML = "Nenhum pedido pendente.";
+        }
+    });
+
+    // Lista de amigos
+    db.ref(`chess_friends/${currentUser.uid}`).on("value", async s => {
+        const listEl = document.getElementById("friends-list");
+        const friendIds = [];
+        s.forEach(c => friendIds.push(c.key));
+
+        if (friendIds.length === 0) {
+            listEl.innerHTML = "Você ainda não adicionou amigos.";
+            return;
+        }
+
+        let html = "";
+        for (const fid of friendIds) {
+            const uSnap = await db.ref(`chess_users/${fid}`).once("value");
+            const f = uSnap.val();
+            if (!f) continue;
+            html += `
+                <div class="flex items-center justify-between bg-[#181614] p-2.5 rounded-xl border border-[#33312e]">
+                    <div class="flex items-center gap-2.5">
+                        <div class="relative">
+                            <img src="${f.avatar}" class="w-8 h-8 rounded-lg object-cover">
+                            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-black ${f.online ? "bg-emerald-400" : "bg-zinc-500"}"></span>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-white">${f.name}</div>
+                            <div class="text-[10px] text-zinc-400">ELO: <b class="text-[#81b64c]">${f.elo}</b> • ${f.online ? "Online" : "Offline"}</div>
+                        </div>
+                    </div>
+                    <button onclick="challengeFriend('${f.uid}', '${f.name}')" class="bg-[#81b64c] hover:bg-[#95c95e] text-black font-black px-3 py-1.5 rounded-lg text-[11px]">⚔️ Desafiar</button>
+                </div>
+            `;
+        }
+        listEl.innerHTML = html;
+    });
+}
+
+async function acceptFriend(friendUid) {
+    await db.ref(`chess_friends/${currentUser.uid}/${friendUid}`).set(true);
+    await db.ref(`chess_friends/${friendUid}/${currentUser.uid}`).set(true);
+    await db.ref(`chess_friend_requests/${currentUser.uid}/${friendUid}`).remove();
+    showToast("Amigo adicionado!");
+}
+
+async function rejectFriend(friendUid) {
+    await db.ref(`chess_friend_requests/${currentUser.uid}/${friendUid}`).remove();
+}
+
+async function challengeFriend(friendUid, friendName) {
+    if (!currentUser || !userProfile) return;
+    await db.ref(`chess_challenges/${friendUid}`).set({
+        fromUid: currentUser.uid,
+        fromName: userProfile.name,
+        fromAvatar: userProfile.avatar,
+        fromElo: userProfile.elo
+    });
+    showToast(`Desafio enviado para ${friendName}! Aguardando aceitar...`);
+
+    db.ref(`chess_user_active_match/${currentUser.uid}`).on("value", s => {
+        if (s.exists()) {
+            const mId = s.val();
+            db.ref(`chess_user_active_match/${currentUser.uid}`).off();
+            db.ref(`chess_user_active_match/${currentUser.uid}`).remove();
+            joinOnlineMatch(mId);
+        }
+    });
+}
+
+function listenIncomingChallenges() {
+    if (!currentUser) return;
+    db.ref(`chess_challenges/${currentUser.uid}`).on("value", s => {
+        if (s.exists()) {
+            incomingChallenge = s.val();
+            document.getElementById("challenge-text").textContent = `${incomingChallenge.fromName} (${incomingChallenge.fromElo} ELO) te desafiou!`;
+            document.getElementById("challenge-banner").classList.remove("hidden");
+        } else {
+            incomingChallenge = null;
+            document.getElementById("challenge-banner").classList.add("hidden");
+        }
+    });
+}
+
+async function acceptChallenge() {
+    if (!incomingChallenge || !currentUser || !userProfile) return;
+    const ch = incomingChallenge;
+    await db.ref(`chess_challenges/${currentUser.uid}`).remove();
+
+    const matchId = `match_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    const matchData = {
+        id: matchId,
+        fen: new Chess().fen(),
+        turn: "w",
+        timeControl: 600,
+        whiteTime: 600,
+        blackTime: 600,
+        white: { uid: ch.fromUid, name: ch.fromName, avatar: ch.fromAvatar, elo: ch.fromElo },
+        black: { uid: currentUser.uid, name: userProfile.name, avatar: userProfile.avatar, elo: userProfile.elo }
+    };
+    await db.ref(`chess_matches/${matchId}`).set(matchData);
+    await db.ref(`chess_user_active_match/${ch.fromUid}`).set(matchId);
+    joinOnlineMatch(matchId);
+}
+
+async function declineChallenge() {
+    if (!currentUser) return;
+    await db.ref(`chess_challenges/${currentUser.uid}`).remove();
+}
+
+async function loadLeaderboard() {
+    const listEl = document.getElementById("leaderboard-list");
+    const snap = await db.ref("chess_users").orderByChild("elo").limitToLast(20).once("value");
+    const players = [];
+    snap.forEach(c => players.push(c.val()));
+    players.reverse();
+
+    listEl.innerHTML = players.map((p, idx) => `
+        <div class="flex items-center justify-between bg-[#181614] p-3 rounded-xl border border-[#33312e]">
+            <div class="flex items-center gap-3">
+                <span class="w-6 text-center font-black text-xs ${idx === 0 ? "text-yellow-400" : "text-zinc-400"}">#${idx + 1}</span>
+                <img src="${p.avatar}" class="w-8 h-8 rounded-lg object-cover">
+                <div>
+                    <div class="text-xs font-bold text-white">${p.name}</div>
+                    <div class="text-[10px] text-zinc-500">${p.wins || 0}V / ${p.losses || 0}D</div>
+                </div>
+            </div>
+            <span class="bg-[#81b64c]/20 text-[#81b64c] font-mono font-black text-xs px-2.5 py-1 rounded-lg">${p.elo} ELO</span>
+        </div>
+    `).join("");
+}
+
+// ============================================================================
+// INICIALIZAÇÃO
+// ============================================================================
+window.addEventListener("DOMContentLoaded", () => {
+    startOfflineGame();
+});
