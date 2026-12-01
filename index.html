@@ -8,6 +8,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Identity Services (Login Real com Conta Google) -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Firebase Realtime Database (Avaliações em Tempo Real) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <style>
         body { background-color: #0d1117; color: #c9d1d9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -288,11 +291,15 @@
             <div id="menu-list" class="space-y-3"></div>
         </div>
 
-        <!-- Aba Avaliações dos Clientes -->
+        <!-- Aba Avaliações dos Clientes (Tempo Real) -->
         <div id="tpl-reviews" class="space-y-4">
             <div class="bg-gradient-to-r from-amber-950/60 to-yellow-950/40 p-4 rounded-2xl border border-amber-500/30 text-center">
-                <h2 class="text-base font-black text-amber-300">⭐ AVALIAÇÕES DOS CLIENTES</h2>
-                <p class="text-[11px] text-zinc-400 mt-0.5">Veja o que o pessoal está achando da nossa Arena e deixe sua nota!</p>
+                <div class="flex items-center justify-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span class="text-[10px] font-black text-emerald-400 uppercase tracking-wider">Mural ao Vivo</span>
+                </div>
+                <h2 class="text-base font-black text-amber-300 mt-0.5">⭐ AVALIAÇÕES DOS CLIENTES</h2>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Comentários sincronizados em tempo real para todos!</p>
             </div>
 
             <div class="bg-[#161b22] border border-[#30363d] p-4 rounded-2xl space-y-3">
@@ -309,14 +316,14 @@
                 <textarea id="review-comment-input" rows="2" placeholder="Escreva o que achou do pedido, dos jogos ou do atendimento..." class="w-full bg-[#0d1117] border border-[#30363d] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-500 resize-none"></textarea>
 
                 <button onclick="submitReview()" class="w-full bg-gradient-to-r from-amber-500 to-yellow-600 text-black font-black py-2.5 rounded-xl text-xs uppercase shadow">
-                    Publicar Avaliação
+                    Publicar Avaliação ao Vivo
                 </button>
             </div>
 
             <div class="space-y-3" id="reviews-feed-list"></div>
         </div>
 
-        <!-- Aba Games (Minigames + GTA ArcadeCity 3D) -->
+        <!-- Aba Games (Minigames + GTA ArcadeCity 3D + ArcadeChess) -->
         <div id="tpl-games" class="space-y-4">
             <div class="bg-gradient-to-r from-purple-950/50 to-pink-950/40 p-4 rounded-2xl border border-purple-500/30 text-center relative">
                 <div id="diff-badge" class="absolute top-2 right-2 bg-green-500/20 border border-green-500 text-green-400 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🟢 FÁCIL</div>
@@ -341,6 +348,7 @@
                     <span class="text-2xl">⚽</span><span>Pênalti do Mascote</span>
                 </button>
 
+                <!-- Botão GTA ArcadeCity 3D -->
                 <button onclick="openGTAArcadeCity()" class="col-span-2 bg-gradient-to-r from-pink-950/85 via-purple-950/85 to-cyan-950/85 hover:brightness-110 p-3.5 rounded-2xl border-2 border-pink-500/60 flex items-center justify-between text-left shadow-lg">
                     <div>
                         <div class="text-xs font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-cyan-300 uppercase">🌴 GRAND THEFT ARCADE: ARCADECITY 3D</div>
@@ -348,6 +356,15 @@
                     </div>
                     <span class="bg-cyan-500 text-black font-black px-3 py-1.5 rounded-xl text-[11px] uppercase flex-shrink-0">▶ Jogar</span>
                 </button>
+
+                <!-- Botão ArcadeChess (Estilo Chess.com) -->
+                <a href="./chess/index.html" class="col-span-2 bg-gradient-to-r from-emerald-950/90 via-zinc-900 to-lime-950/80 hover:brightness-110 p-3.5 rounded-2xl border-2 border-[#81b64c]/70 flex items-center justify-between text-left shadow-lg">
+                    <div>
+                        <div class="text-xs font-black text-[#81b64c] uppercase">♟️ ARCADECHESS (ESTILO CHESS.COM)</div>
+                        <div class="text-[10px] text-zinc-300 mt-0.5">Xadrez Online PvP & Offline vs IA • ELO, Amigos & Ranking</div>
+                    </div>
+                    <span class="bg-[#81b64c] text-black font-black px-3 py-1.5 rounded-xl text-[11px] uppercase flex-shrink-0">▶ Jogar</span>
+                </a>
             </div>
 
             <div id="gta-arcade-box" class="hidden space-y-2">
@@ -454,6 +471,27 @@
         const pixKey = "f882100@gmail.com";
 
         // =====================================================================
+        // FIREBASE REALTIME DATABASE (AVALIAÇÕES AO VIVO TIPO CLASSROOM)
+        // =====================================================================
+        firebase.initializeApp({
+            databaseURL: "https://arcadezonegames-default-rtdb.firebaseio.com/"
+        });
+        const reviewsRef = firebase.database().ref('reviews');
+
+        reviewsRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                reviewsList = Object.entries(data).map(([firebaseKey, val]) => ({
+                    firebaseKey,
+                    ...val
+                })).sort((a, b) => b.id - a.id);
+            } else {
+                reviewsList = [];
+            }
+            if (currentTab === 'reviews') renderReviewsFeed();
+        });
+
+        // =====================================================================
         // LOGIN REAL COM CONTA GOOGLE (GOOGLE IDENTITY SERVICES)
         // =====================================================================
         function decodeGoogleJwt(token) {
@@ -534,10 +572,7 @@
 
         let usersLog = JSON.parse(localStorage.getItem('az_users_log')) || [];
         let ordersLog = JSON.parse(localStorage.getItem('az_orders_log')) || [];
-        let reviewsList = JSON.parse(localStorage.getItem('az_reviews')) || [
-            { id: 1, name: "Matheus Gamer", photo: null, stars: 5, comment: "O Pixel Cheese Burger tava bom demais! E a Lan House tem um ping perfeito.", likes: 12, dislikes: 0, date: "Ontem às 19:40" },
-            { id: 2, name: "Ana Clara", photo: null, stars: 4, comment: "Lugar muito top, só achei a batata um pouco salgada, mas o mascote roxo é irado!", likes: 5, dislikes: 1, date: "Hoje às 14:15" }
-        ];
+        let reviewsList = [];
 
         // Web Audio API
         let audioCtx = null;
@@ -770,7 +805,7 @@
             }
         }
 
-        // FUNÇÕES DE AVALIAÇÕES
+        // FUNÇÕES DE AVALIAÇÕES EM TEMPO REAL (FIREBASE)
         function renderReviewsTab() {
             setRating(5);
             renderReviewsFeed();
@@ -799,42 +834,44 @@
                 return;
             }
 
-            const newReview = {
+            const now = new Date();
+            const formattedDate = `${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+
+            reviewsRef.push({
                 id: Date.now(),
                 name: currentUser.name,
-                photo: currentUser.photo,
+                photo: currentUser.photo || null,
                 stars: currentReviewStars,
                 comment: comment,
                 likes: 0,
                 dislikes: 0,
-                date: "Agora mesmo"
-            };
-
-            reviewsList.unshift(newReview);
-            localStorage.setItem('az_reviews', JSON.stringify(reviewsList));
+                date: formattedDate
+            });
 
             if (commentInput) commentInput.value = '';
             setRating(5);
-            renderReviewsFeed();
-            showToast('Avaliação enviada com sucesso!', '⭐');
+            showToast('Avaliação publicada ao vivo!', '⭐');
         }
 
         function renderReviewsFeed() {
-            const feedContainer = document.getElementById('reviews-feed-list');
+            const feedContainer = document.querySelector('#main-content #reviews-feed-list');
             if (!feedContainer) return;
 
             feedContainer.innerHTML = '';
 
             if (reviewsList.length === 0) {
-                feedContainer.innerHTML = `<div class="text-center py-6 text-zinc-500 text-xs font-bold">Nenhuma avaliação ainda. Seja o primeiro a comentar!</div>`;
+                feedContainer.innerHTML = `<div class="text-center py-6 text-zinc-500 text-xs font-bold">Nenhuma avaliação ainda. Seja o primeiro a comentar ao vivo!</div>`;
                 return;
             }
 
             reviewsList.forEach(review => {
-                const starsHTML = '★'.repeat(review.stars) + '☆'.repeat(5 - review.stars);
+                const starsHTML = '★'.repeat(review.stars || 5) + '☆'.repeat(5 - (review.stars || 5));
                 const avatarHTML = review.photo 
                     ? `<img src="${review.photo}" class="w-9 h-9 rounded-full object-cover border border-[#30363d]">`
-                    : `<div class="w-9 h-9 rounded-full bg-gradient-to-tr from-yellow-500 to-amber-600 font-bold text-black flex items-center justify-center text-xs">${review.name.charAt(0).toUpperCase()}</div>`;
+                    : `<div class="w-9 h-9 rounded-full bg-gradient-to-tr from-yellow-500 to-amber-600 font-bold text-black flex items-center justify-center text-xs">${(review.name || 'C').charAt(0).toUpperCase()}</div>`;
+
+                const safeComment = String(review.comment || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeName = String(review.name || 'Cliente').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
                 feedContainer.innerHTML += `
                     <div class="bg-[#161b22] border border-[#30363d] p-3.5 rounded-2xl space-y-2">
@@ -842,23 +879,23 @@
                             <div class="flex items-center gap-2.5">
                                 ${avatarHTML}
                                 <div>
-                                    <div class="text-xs font-bold text-white">${review.name}</div>
-                                    <div class="text-[10px] text-zinc-500">${review.date}</div>
+                                    <div class="text-xs font-bold text-white">${safeName}</div>
+                                    <div class="text-[10px] text-zinc-500">${review.date || ''}</div>
                                 </div>
                             </div>
                             <div class="text-yellow-400 text-xs tracking-widest font-bold">${starsHTML}</div>
                         </div>
 
-                        <p class="text-xs text-zinc-300 leading-relaxed">${review.comment}</p>
+                        <p class="text-xs text-zinc-300 leading-relaxed">${safeComment}</p>
 
                         <div class="pt-2 border-t border-[#30363d] flex items-center justify-between text-[11px] text-zinc-400">
                             <span class="text-[10px]">Achou útil este comentário?</span>
                             <div class="flex items-center gap-3">
                                 <button onclick="reactReview(${review.id}, 'like')" class="hover:text-emerald-400 flex items-center gap-1 font-bold">
-                                    👍 <span>${review.likes}</span>
+                                    👍 <span>${review.likes || 0}</span>
                                 </button>
                                 <button onclick="reactReview(${review.id}, 'dislike')" class="hover:text-red-400 flex items-center gap-1 font-bold">
-                                    👎 <span>${review.dislikes}</span>
+                                    👎 <span>${review.dislikes || 0}</span>
                                 </button>
                             </div>
                         </div>
@@ -869,13 +906,10 @@
 
         function reactReview(id, type) {
             const review = reviewsList.find(r => r.id === id);
-            if (!review) return;
+            if (!review || !review.firebaseKey) return;
 
-            if (type === 'like') review.likes++;
-            if (type === 'dislike') review.dislikes++;
-
-            localStorage.setItem('az_reviews', JSON.stringify(reviewsList));
-            renderReviewsFeed();
+            const field = type === 'like' ? 'likes' : 'dislikes';
+            firebase.database().ref(`reviews/${review.firebaseKey}/${field}`).transaction(curr => (curr || 0) + 1);
             showToast(type === 'like' ? 'Você marcou como útil!' : 'Você marcou como não útil.', '👍');
         }
 
