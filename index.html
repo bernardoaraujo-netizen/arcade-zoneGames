@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <!-- Google Identity Services (Login Real com Conta Google) -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <!-- Firebase Realtime Database (Avaliações, Status, Calendário, Ranking & Gemini Key) -->
+    <!-- Firebase Realtime Database -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
@@ -101,7 +101,7 @@
         .mx-auto { margin-left: auto; margin-right: auto; }
         .mt-0\.5 { margin-top: 0.125rem; } .mt-1 { margin-top: 0.25rem; } .mt-2 { margin-top: 0.5rem; } .mt-3 { margin-top: 0.75rem; }
         .mb-1 { margin-bottom: 0.25rem; } .mb-2 { margin-bottom: 0.5rem; }
-        .p-1\.5 { padding: 0.375rem; } .p-2 { padding: 0.5rem; } .p-2\.5 { padding: 0.625rem; } .p-3 { padding: 0.75rem; } .p-3\.5 { padding: 0.875rem; } .p-4 { padding: 1rem; } .p-5 { padding: 1.25rem; } .p-6 { padding: 1.5rem; }
+        .p-1\.5 { padding: 0.375rem; } .p-2 { padding: 0.5rem; } .p-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; } .p-3 { padding: 0.75rem; } .p-3\.5 { padding: 0.875rem; } .p-4 { padding: 1rem; } .p-5 { padding: 1.25rem; } .p-6 { padding: 1.5rem; }
         .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; } .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; } .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; } .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; } .px-4 { padding-left: 1rem; padding-right: 1rem; }
         .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; } .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; } .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; } .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; } .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; } .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
         .pt-2 { padding-top: 0.5rem; } .pt-3 { padding-top: 0.75rem; } .pt-4 { padding-top: 1rem; }
@@ -206,7 +206,7 @@
 
         <div id="gemini-messages" style="height:240px; overflow-y:auto;" class="p-3 space-y-2.5 text-xs">
             <div class="bg-[#0d1117] p-2.5 rounded-2xl text-zinc-200 border border-white/10">
-                👋 E aí, jogador! Sou a IA oficial da <b>ArcadeZone</b>. Posso recomendar combos, dar dicas no <b>ArcadeChess</b> e <b>GTA 3D</b>, ou ajudar você a subir no <b>Ranking da Turma</b>!
+                👋 E aí, jogador! Sou a IA oficial da <b>ArcadeZone</b>. Posso recomendar combos, dar dicas no <b>ArcadeChess</b>, <b>GTA 3D</b> ou <b>Dead Zone Survival</b>, e ajudar você a subir no <b>Ranking da Turma</b>!
             </div>
         </div>
 
@@ -222,7 +222,7 @@
         </form>
     </div>
 
-    <!-- Modal 3: Montador de Combo Inteligente com IA Gemini -->
+    <!-- Modal Montador de Combo Inteligente com IA Gemini -->
     <div id="ai-chef-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
         <div class="glass-card neon-border-theme rounded-3xl max-w-md w-full p-6 space-y-4 relative shadow-2xl">
             <button onclick="closeAIChefModal()" style="position:absolute; top:1rem; right:1rem;" class="text-zinc-400 hover:text-white">✕</button>
@@ -267,7 +267,7 @@
         </div>
     </div>
 
-    <!-- Modal 5: Bastidores & Arquitetura Técnica (Para Apresentação Escolar) -->
+    <!-- Modal Bastidores & Arquitetura Técnica -->
     <div id="tech-info-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
         <div class="glass-card neon-border-theme rounded-3xl max-w-lg w-full p-6 space-y-4 relative shadow-2xl" style="max-height:85vh; overflow-y:auto;">
             <button onclick="closeTechInfoModal()" style="position:absolute; top:1rem; right:1rem;" class="text-zinc-400 hover:text-white">✕</button>
@@ -286,7 +286,7 @@
                 </div>
                 <div class="bg-[#0d1117] p-3 rounded-2xl border border-white/10">
                     <div class="font-black text-yellow-400 uppercase text-[11px]">🔥 Banco de Dados em Tempo Real (Firebase)</div>
-                    <p class="text-zinc-400 mt-0.5">Sincronização instantânea sem recarregar a página para o Mural de Avaliações, Calendário de Vagas da Lan House, Status da Arena e Ranking Geral da Turma.</p>
+                    <p class="text-zinc-400 mt-0.5">Sincronização instantânea para Perfis de Jogador, Mural de Avaliações, Calendário de Vagas da Lan House, Status da Arena e Ranking Geral da Turma.</p>
                 </div>
                 <div class="bg-[#0d1117] p-3 rounded-2xl border border-white/10">
                     <div class="font-black text-cyan-400 uppercase text-[11px]">🤖 Inteligência Artificial (Google Gemini API)</div>
@@ -486,22 +486,18 @@
             </div>
             
             <div class="flex items-center gap-1.5 md:gap-2 flex-wrap justify-end">
-                <!-- Seletor de Tema Neon -->
                 <button onclick="cycleNeonTheme()" id="theme-cycle-btn" class="glass-card theme-accent px-2.5 py-1.5 rounded-full text-xs font-black flex items-center gap-1" title="Trocar Tema Visual">
                     🎨 <span class="hidden sm:inline">Cyberpunk</span>
                 </button>
 
-                <!-- Botão Tech & Bastidores (Apresentação Escolar) -->
                 <button onclick="openTechInfoModal()" class="glass-card text-zinc-200 px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1" title="Tecnologias do Projeto">
                     ℹ️ <span class="hidden md:inline">Projeto</span>
                 </button>
 
-                <!-- Botão Usuário / Google -->
                 <button onclick="handleUserBtnClick()" id="user-btn" class="glass-card text-zinc-200 px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
                     <span id="user-header-avatar">👤</span> <span id="user-btn-label">Entrar</span>
                 </button>
 
-                <!-- Roleta -->
                 <button onclick="openRouletteModal()" class="glass-card text-yellow-300 px-2.5 py-1.5 rounded-full text-xs font-black flex items-center gap-1">
                     🎰 <span class="hidden sm:inline">Roleta</span>
                 </button>
@@ -565,7 +561,7 @@
     <!-- Templates Ocultos -->
     <div id="templates" class="hidden">
         
-        <!-- Aba Lanches (Com Botão IA Chef + Grade Responsiva) -->
+        <!-- Aba Lanches -->
         <div id="tpl-menu" class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap gap-2 text-xs font-bold" id="menu-categories">
@@ -582,13 +578,13 @@
             <div id="menu-list" class="responsive-menu-grid"></div>
         </div>
 
-        <!-- Aba Ranking Geral da Turma (Ao Vivo via Firebase) -->
+        <!-- Aba Ranking Geral da Turma -->
         <div id="tpl-ranking" class="space-y-4">
             <div class="glass-card neon-border-theme p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <div class="text-[10px] font-black text-yellow-400 uppercase">● Placar em Tempo Real</div>
                     <h2 class="text-base md:text-lg font-gamer font-black text-white">🏆 RANKING GERAL DA TURMA</h2>
-                    <p class="text-[11px] text-zinc-400">Ganhe pontos vencendo no Vôlei, Pênalti, GTA 3D, Roleta ou fazendo pedidos!</p>
+                    <p class="text-[11px] text-zinc-400">Ganhe pontos vencendo nos jogos, girando a Roleta ou fazendo pedidos!</p>
                 </div>
                 <div class="bg-[#0d1117] px-3.5 py-2 rounded-2xl text-right border border-white/10">
                     <span class="text-[10px] text-zinc-400 block">Seus Pontos</span>
@@ -599,7 +595,7 @@
             <div id="leaderboard-list" class="responsive-2col"></div>
         </div>
 
-        <!-- Aba Lan House com Calendário de Disponibilidade ao Vivo -->
+        <!-- Aba Lan House com Calendário -->
         <div id="tpl-lan" class="space-y-4">
             <div class="glass-card p-4 rounded-2xl flex items-center justify-between">
                 <div>
@@ -689,7 +685,7 @@
             </div>
         </div>
 
-        <!-- Aba Games -->
+        <!-- Aba Games (Incluindo Dead Zone Survival 2D) -->
         <div id="tpl-games" class="space-y-4">
             <div class="glass-card p-4 rounded-2xl text-center relative">
                 <div id="diff-badge" style="position:absolute; top:8px; right:8px;" class="bg-[#0d1117] text-emerald-400 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase">🟢 FÁCIL</div>
@@ -714,6 +710,15 @@
                     <span class="text-2xl">⚽</span><span>Pênalti (+80 pts)</span>
                 </button>
 
+                <!-- Novo Jogo: Dead Zone Survival 2D -->
+                <a href="./survivor/index.html" class="col-span-2 glass-card p-3.5 rounded-2xl flex items-center justify-between text-left shadow-lg" style="border-color: rgba(239,68,68,0.65);">
+                    <div>
+                        <div class="text-xs font-black text-red-400 uppercase">🧟 DEAD ZONE: SURVIVAL 2D</div>
+                        <div class="text-[10px] text-zinc-300 mt-0.5">Sobrevivência Zumbi Isométrica • Loot, Craft, Armas & Hordas</div>
+                    </div>
+                    <span class="bg-red-500 text-white font-black px-3 py-1.5 rounded-xl text-[11px] uppercase flex-shrink-0">▶ Jogar</span>
+                </a>
+
                 <button onclick="openGTAArcadeCity()" class="col-span-2 glass-card p-3.5 rounded-2xl flex items-center justify-between text-left shadow-lg" style="border-color: rgba(236,72,153,0.6);">
                     <div>
                         <div class="text-xs font-black text-pink-400 uppercase">🌴 GTA ARCADECITY 3D</div>
@@ -722,10 +727,10 @@
                     <span class="bg-cyan-500 text-black font-black px-3 py-1.5 rounded-xl text-[11px] uppercase flex-shrink-0">▶ Jogar</span>
                 </button>
 
-                <a href="./chess/index.html" class="col-span-2 desktop-span-2 glass-card p-3.5 rounded-2xl flex items-center justify-between text-left shadow-lg" style="border-color: rgba(129,182,76,0.7);">
+                <a href="./chess/index.html" class="col-span-2 glass-card p-3.5 rounded-2xl flex items-center justify-between text-left shadow-lg" style="border-color: rgba(129,182,76,0.7);">
                     <div>
                         <div class="text-xs font-black text-emerald-400 uppercase">♟️ ARCADECHESS (ESTILO CHESS.COM)</div>
-                        <div class="text-[10px] text-zinc-300 mt-0.5">Xadrez Online PvP & Offline vs IA • Revisão de Partidas, ELO & Treinadores</div>
+                        <div class="text-[10px] text-zinc-300 mt-0.5">Xadrez Online PvP & Offline vs IA • Revisão de Partidas & ELO</div>
                     </div>
                     <span class="bg-emerald-500 text-black font-black px-3 py-1.5 rounded-xl text-[11px] uppercase flex-shrink-0">▶ Jogar</span>
                 </a>
@@ -764,7 +769,7 @@
         <div id="tpl-profile" class="space-y-5 max-w-md">
             <div class="glass-card p-4 rounded-2xl text-center">
                 <h2 class="text-base font-gamer font-black theme-accent">👤 SEU PERFIL DE JOGADOR</h2>
-                <p class="text-xs text-zinc-400">Personalize seu nome e sua foto para aparecer no Ranking!</p>
+                <p class="text-xs text-zinc-400">Suas alterações ficam salvas na nuvem para o Ranking!</p>
             </div>
             <div id="profile-tab-content"></div>
         </div>
@@ -807,7 +812,7 @@
         const TOTAL_VIPS_PER_DAY = 4;
 
         // =====================================================================
-        // 4. SELETOR DE TEMAS NEON EM TEMPO REAL
+        // SELETOR DE TEMAS NEON EM TEMPO REAL
         // =====================================================================
         const neonThemes = [
             { id: 'cyberpunk', label: 'Cyberpunk' },
@@ -831,14 +836,13 @@
             showToast(`Tema alterado para ${next.label}!`, '🎨');
         }
 
-        // Modais Tech Info & AI Chef
         function openTechInfoModal() { document.getElementById('tech-info-modal').classList.remove('hidden'); }
         function closeTechInfoModal() { document.getElementById('tech-info-modal').classList.add('hidden'); }
         function openAIChefModal() { document.getElementById('ai-chef-modal').classList.remove('hidden'); }
         function closeAIChefModal() { document.getElementById('ai-chef-modal').classList.add('hidden'); }
 
         // =====================================================================
-        // FIREBASE REALTIME DATABASE
+        // FIREBASE REALTIME DATABASE + PERSISTÊNCIA PERMANENTE DE PERFIL
         // =====================================================================
         firebase.initializeApp({
             databaseURL: "https://arcadezonegames-default-rtdb.firebaseio.com/"
@@ -849,6 +853,44 @@
         const arenaStatusRef = db.ref('arena_status');
         const geminiConfigRef = db.ref('arena_config/gemini_key');
         const leaderboardRef = db.ref('leaderboard');
+        const usersProfileRef = db.ref('users_profiles');
+
+        let savedUser = JSON.parse(localStorage.getItem('az_user'));
+        let currentUser = savedUser || { name: "Cliente Visitante", email: "cliente@arcadezone.com", isAdmin: false, photo: null };
+
+        function getSafeEmailKey(email) {
+            return email.toLowerCase().trim().replace(/[.#$\[\]]/g, '_');
+        }
+
+        function syncUserProfileFromFirebase(email, fallbackName, fallbackPhoto, isAdminFlag) {
+            const key = getSafeEmailKey(email);
+            usersProfileRef.child(key).once('value').then((snap) => {
+                const saved = snap.val();
+                currentUser = {
+                    name: (saved && saved.name) ? saved.name : fallbackName,
+                    email: email,
+                    isAdmin: isAdminFlag,
+                    photo: (saved && saved.photo !== undefined) ? saved.photo : fallbackPhoto
+                };
+                localStorage.setItem('az_user', JSON.stringify(currentUser));
+                updateUserUI();
+                if (currentTab === 'profile') renderProfileTab();
+            });
+        }
+
+        function saveProfileToCloud() {
+            if (!currentUser || currentUser.email === 'cliente@arcadezone.com') return;
+            const key = getSafeEmailKey(currentUser.email);
+            usersProfileRef.child(key).set({
+                name: currentUser.name,
+                photo: currentUser.photo || null,
+                updatedAt: Date.now()
+            });
+            db.ref(`leaderboard/${key}`).update({
+                name: currentUser.name,
+                photo: currentUser.photo || null
+            });
+        }
 
         reviewsRef.on('value', (snapshot) => {
             const data = snapshot.val();
@@ -879,7 +921,7 @@
         });
 
         // =====================================================================
-        // 2. RANKING GERAL (LEADERBOARD) DA TURMA AO VIVO
+        // RANKING GERAL DA TURMA AO VIVO
         // =====================================================================
         leaderboardRef.on('value', (snapshot) => {
             const data = snapshot.val();
@@ -890,7 +932,7 @@
 
         function getUserRankingKey() {
             if (!currentUser || currentUser.email === 'cliente@arcadezone.com') return null;
-            return currentUser.email.replace(/[.#$\[\]]/g, '_');
+            return getSafeEmailKey(currentUser.email);
         }
 
         function addLeaderboardPoints(pts, reason) {
@@ -961,7 +1003,7 @@
         }
 
         // =====================================================================
-        // 3. MONTADOR DE COMBO INTELIGENTE COM IA GEMINI + CHAT
+        // MONTADOR DE COMBO INTELIGENTE COM IA GEMINI + CHAT
         // =====================================================================
         function saveGeminiApiKey() {
             const input = document.getElementById('admin-gemini-key');
@@ -1086,7 +1128,7 @@ Cardápio atual:
 - Pixel Cheese Burger (R$ 26,90) | Arcade Bacon Monster (R$ 34,90)
 - Batata Neon Fries (R$ 21,90) | Onion Rings Gamer (R$ 19,90)
 - Ultra Kill Shake Oreo (R$ 18,90) | Refri Lata (R$ 6,50)
-Ranking da Turma: jogadores logados ganham pontos vencendo no Pou Vôlei (+100 pts), Pênalti (+80 pts), GTA 3D (+200 pts), girando a Roleta (+40 pts), avaliando no Mural (+30 pts) ou fechando pedidos (+50 pts).
+Jogos disponíveis: Pou Vôlei Arcade (+100 pts), Pênalti do Mascote (+80 pts), Dead Zone Survival 2D (sobrevivência zumbi isométrica com loot e craft), GTA ArcadeCity 3D (+200 pts) e ArcadeChess.
 Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
 
             try {
@@ -1250,10 +1292,10 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
                     photo: photo
                 };
                 localStorage.setItem('az_user', JSON.stringify(currentUser));
+                syncUserProfileFromFirebase(email, name, photo, (email === 'f882100@gmail.com'));
                 addLeaderboardPoints(10, 'Login Google');
                 closeLoginModal();
                 updateUserUI();
-                if (currentTab === 'profile') renderProfileTab();
                 showToast(`Conectado com Google: ${currentUser.name}!`, '🌐');
             } catch (err) {
                 showToast('Não foi possível autenticar com o Google.', '⚠️');
@@ -1292,10 +1334,7 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             if (arena) arena.classList.remove('hidden');
         }
 
-        let savedUser = JSON.parse(localStorage.getItem('az_user'));
-        let currentUser = (savedUser && savedUser.isAdmin) ? { name: "Cliente Visitante", email: "cliente@arcadezone.com", isAdmin: false, photo: null } : (savedUser || { name: "Cliente Visitante", email: "cliente@arcadezone.com", isAdmin: false, photo: null });
         let reviewsList = [];
-
         let audioCtx = null;
         function getAudioContext() {
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1467,14 +1506,17 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             if (email === 'f882100@gmail.com' && pass === 'lordello051') {
                 currentUser = { name: "Bernardo Admin", email: email, isAdmin: true, photo: null };
                 localStorage.setItem('az_user', JSON.stringify(currentUser));
+                syncUserProfileFromFirebase(email, "Bernardo Admin", null, true);
                 showToast('👑 Modo Desenvolvedor Ativado!', '🛠️');
                 closeLoginModal();
                 updateUserUI();
                 openUserProfileModal();
                 return;
             }
-            currentUser = { name: email.split('@')[0], email: email, isAdmin: false, photo: null };
+            const defaultName = email.split('@')[0];
+            currentUser = { name: defaultName, email: email, isAdmin: false, photo: null };
             localStorage.setItem('az_user', JSON.stringify(currentUser));
+            syncUserProfileFromFirebase(email, defaultName, null, false);
             addLeaderboardPoints(10, 'Login');
             showToast(`Bem-vindo, ${currentUser.name}!`, '👤');
             closeLoginModal();
@@ -1485,7 +1527,7 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             const lbl = document.getElementById('user-btn-label');
             const headerAvatar = document.getElementById('user-header-avatar');
             if (currentUser && currentUser.email !== 'cliente@arcadezone.com') {
-                lbl.textContent = currentUser.isAdmin ? "👑 Dev/Admin" : currentUser.name;
+                lbl.textContent = currentUser.isAdmin ? `👑 ${currentUser.name}` : currentUser.name;
                 headerAvatar.innerHTML = currentUser.photo ? `<img src="${currentUser.photo}" class="w-4 h-4 rounded-full object-cover">` : "👤";
             } else {
                 lbl.textContent = "Entrar";
@@ -1581,7 +1623,7 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
                     <div class="glass-card p-6 rounded-2xl text-center space-y-3">
                         <div class="text-3xl">🔐</div>
                         <h3 class="text-base font-bold text-white">Você é um Visitante</h3>
-                        <p class="text-xs text-zinc-400">Faça login com o Google ou e-mail para salvar pontos no Ranking da Turma.</p>
+                        <p class="text-xs text-zinc-400">Faça login com o Google ou e-mail para salvar seu perfil na nuvem.</p>
                         <button onclick="openLoginModal()" class="w-full theme-btn-primary py-2.5 rounded-xl text-xs uppercase">Fazer Login</button>
                     </div>
                 `;
@@ -1603,7 +1645,7 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
                             <label class="block text-xs font-bold text-zinc-300 mb-1 uppercase">Nome de Exibição</label>
                             <input type="text" id="edit-profile-name" value="${currentUser.name}">
                         </div>
-                        <button onclick="saveProfileChanges()" class="w-full bg-emerald-500 text-black font-black py-2.5 rounded-xl text-xs uppercase">💾 Salvar Alterações</button>
+                        <button onclick="saveProfileChanges()" class="w-full bg-emerald-500 text-black font-black py-2.5 rounded-xl text-xs uppercase">💾 Salvar Alterações na Nuvem</button>
                     </div>
                     ${currentUser.isAdmin ? `<button onclick="openAdminModal()" class="w-full bg-purple-600 text-white font-bold py-2.5 rounded-xl text-xs uppercase">🛠️ Abrir Modo Desenvolvedor</button>` : ''}
                     <button onclick="logoutUser()" class="w-full glass-card text-red-400 font-bold py-2.5 rounded-xl text-xs uppercase">🚪 Sair da Conta</button>
@@ -1618,8 +1660,9 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             reader.onload = function(e) {
                 currentUser.photo = e.target.result;
                 localStorage.setItem('az_user', JSON.stringify(currentUser));
+                saveProfileToCloud();
                 updateUserUI(); renderProfileTab();
-                showToast('Foto atualizada!', '🖼️');
+                showToast('Foto salva na nuvem!', '🖼️');
             };
             reader.readAsDataURL(file);
         }
@@ -1628,8 +1671,9 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             if (!newName) return;
             currentUser.name = newName;
             localStorage.setItem('az_user', JSON.stringify(currentUser));
+            saveProfileToCloud();
             updateUserUI(); renderProfileTab();
-            showToast('Perfil atualizado!', '✨');
+            showToast('Perfil salvo permanentemente!', '✨');
         }
 
         function changeTab(tabName) {
@@ -2290,6 +2334,10 @@ Cupons: ARCADE10 (10% OFF), MASCOTEVIP (15% OFF) e FICHASGRATIS (+5 fichas).`;
             const savedTheme = localStorage.getItem('az_neon_theme') || 'cyberpunk';
             currentThemeIdx = Math.max(0, neonThemes.findIndex(t => t.id === savedTheme));
             applyNeonTheme(savedTheme);
+
+            if (currentUser && currentUser.email !== 'cliente@arcadezone.com') {
+                syncUserProfileFromFirebase(currentUser.email, currentUser.name, currentUser.photo, currentUser.isAdmin);
+            }
             updateUserUI();
             updateHeroLiveBanner();
             changeTab('menu');
