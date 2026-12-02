@@ -83,6 +83,10 @@
             50% { transform: translateY(-2px) rotate(4deg); }
         }
 
+        /* Estrelas do Mural com alto contraste */
+        .star-filled { color: #facc15; text-shadow: 0 0 8px rgba(250, 204, 21, 0.55); }
+        .star-empty { color: #3f3f46; opacity: 0.45; }
+
         /* Layout Responsivo: Celular compacto -> PC Tela Larga */
         .app-shell { width: 100%; max-width: 1120px; margin-left: auto; margin-right: auto; }
         .responsive-menu-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
@@ -395,7 +399,7 @@
                 <span class="text-2xl">🛠️</span>
                 <div>
                     <h3 class="text-base font-gamer font-black text-purple-400 uppercase">MODO DESENVOLVEDOR</h3>
-                    <span class="text-[10px] text-zinc-400">Controle ao vivo da Arena, Ranking & IA Gemini</span>
+                    <span class="text-[10px] text-zinc-400">Controle ao vivo da Arena, Mural, Ranking & IA Gemini</span>
                 </div>
             </div>
 
@@ -415,6 +419,22 @@
                         <span id="store-status-text" class="text-[10px] text-emerald-400 font-bold">🟢 ARENA ABERTA</span>
                     </div>
                     <button onclick="toggleStoreStatus()" class="bg-purple-600 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] uppercase">Alternar</button>
+                </div>
+
+                <div class="bg-[#0d1117] p-3 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="font-bold text-zinc-300 block uppercase">Zerar Votos do Mural (Likes/Dislikes)</span>
+                        <span class="text-[10px] text-zinc-400">Zera os likes/dislikes mantendo os textos</span>
+                    </div>
+                    <button onclick="resetReviewsVotes()" class="bg-yellow-500 text-black font-black px-3 py-1.5 rounded-xl text-[10px] uppercase">Zerar Votos</button>
+                </div>
+
+                <div class="bg-[#0d1117] p-3 rounded-2xl flex items-center justify-between">
+                    <div>
+                        <span class="font-bold text-zinc-300 block uppercase">Limpar Todas as Avaliações</span>
+                        <span class="text-[10px] text-zinc-400">Apaga todos os comentários do Mural</span>
+                    </div>
+                    <button onclick="clearAllReviews()" class="bg-pink-500 text-white font-black px-3 py-1.5 rounded-xl text-[10px] uppercase">Limpar</button>
                 </div>
 
                 <div class="bg-[#0d1117] p-3 rounded-2xl flex items-center justify-between">
@@ -702,18 +722,21 @@
             <div class="glass-card p-4 rounded-2xl text-center">
                 <div class="text-[10px] font-black text-emerald-400 uppercase">● Mural ao Vivo</div>
                 <h2 class="text-base font-gamer font-black text-yellow-300 mt-0.5">⭐ MURAL DE AVALIAÇÕES</h2>
-                <p class="text-[11px] text-zinc-400 mt-0.5">Comentários sincronizados em tempo real para toda a turma!</p>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Comentários sincronizados em tempo real para toda a turma (1 voto por conta)!</p>
             </div>
 
             <div class="responsive-2col">
                 <div class="glass-card p-4 rounded-2xl space-y-3">
                     <span class="text-xs font-bold text-zinc-200 uppercase block">Deixe sua Avaliação:</span>
-                    <div class="flex items-center gap-1 text-2xl" id="star-rating-select">
-                        <button type="button" onclick="setRating(1)" class="star-btn text-zinc-500">★</button>
-                        <button type="button" onclick="setRating(2)" class="star-btn text-zinc-500">★</button>
-                        <button type="button" onclick="setRating(3)" class="star-btn text-zinc-500">★</button>
-                        <button type="button" onclick="setRating(4)" class="star-btn text-zinc-500">★</button>
-                        <button type="button" onclick="setRating(5)" class="star-btn text-zinc-500">★</button>
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1 text-2xl" id="star-rating-select">
+                            <button type="button" onclick="setRating(1)" class="star-btn star-filled">★</button>
+                            <button type="button" onclick="setRating(2)" class="star-btn star-filled">★</button>
+                            <button type="button" onclick="setRating(3)" class="star-btn star-filled">★</button>
+                            <button type="button" onclick="setRating(4)" class="star-btn star-filled">★</button>
+                            <button type="button" onclick="setRating(5)" class="star-btn star-filled">★</button>
+                        </div>
+                        <span id="star-rating-label" class="text-xs font-black text-yellow-400">(5/5)</span>
                     </div>
                     <textarea id="review-comment-input" rows="3" placeholder="Escreva o que achou do site, dos jogos ou do cardápio..."></textarea>
                     <button onclick="submitReview()" class="w-full bg-yellow-500 text-black font-black py-2.5 rounded-xl text-xs uppercase shadow">Publicar Avaliação (+30 pts Ranking)</button>
@@ -1708,13 +1731,20 @@ Dica secreta: existe um código Konami ou cupom ARCADE777 que ativa o modo Overd
             }
         }
 
+        // =====================================================================
+        // MURAL DE AVALIAÇÕES (ESTRELAS NÍTIDAS + 1 VOTO POR CONTA + CONTROLE ADMIN)
+        // =====================================================================
         function renderReviewsTab() { setRating(5); renderReviewsFeed(); }
+
         function setRating(stars) {
             currentReviewStars = stars;
-            document.querySelectorAll('#star-rating-select button').forEach((btn, idx) => {
-                btn.className = idx < stars ? 'star-btn text-yellow-400' : 'star-btn text-zinc-500';
+            document.querySelectorAll('#main-content #star-rating-select button').forEach((btn, idx) => {
+                btn.className = idx < stars ? 'star-btn star-filled' : 'star-btn star-empty';
             });
+            const lbl = document.querySelector('#main-content #star-rating-label');
+            if (lbl) lbl.textContent = `(${stars}/5)`;
         }
+
         function submitReview() {
             if (!currentUser || currentUser.email === 'cliente@arcadezone.com') {
                 showToast('Faça login para publicar uma avaliação!', '⚠️');
@@ -1742,6 +1772,19 @@ Dica secreta: existe um código Konami ou cupom ARCADE777 que ativa o modo Overd
             if (commentInput) commentInput.value = '';
             setRating(5);
         }
+
+        function buildClearStarsHTML(count) {
+            const n = Math.max(1, Math.min(5, Number(count) || 5));
+            let html = '<span class="inline-flex items-center gap-0.5 text-sm">';
+            for (let i = 1; i <= 5; i++) {
+                html += i <= n
+                    ? '<span class="star-filled">★</span>'
+                    : '<span class="star-empty">★</span>';
+            }
+            html += `<span class="text-[10px] font-black text-zinc-400 ml-1">${n}/5</span></span>`;
+            return html;
+        }
+
         function renderReviewsFeed() {
             const feedContainer = document.querySelector('#main-content #reviews-feed-list');
             if (!feedContainer) return;
@@ -1750,17 +1793,29 @@ Dica secreta: existe um código Konami ou cupom ARCADE777 que ativa o modo Overd
                 feedContainer.innerHTML = `<div class="glass-card p-6 rounded-2xl text-center text-zinc-500 text-xs font-bold">Nenhuma avaliação ainda. Seja o primeiro!</div>`;
                 return;
             }
+
+            const isAdminViewer = currentUser && (currentUser.isAdmin || isDevAccount(currentUser.email));
+            const userKey = (currentUser && currentUser.email !== 'cliente@arcadezone.com') ? getSafeEmailKey(currentUser.email) : null;
+
             reviewsList.forEach(review => {
-                const starsHTML = '★'.repeat(review.stars || 5) + '☆'.repeat(5 - (review.stars || 5));
+                const starsHTML = buildClearStarsHTML(review.stars);
                 const avatarHTML = review.photo 
                     ? `<img src="${review.photo}" class="w-9 h-9 rounded-full object-cover">`
                     : `<div class="w-9 h-9 rounded-full bg-yellow-500 font-bold text-black flex items-center justify-center text-xs">${(review.name || 'C').charAt(0).toUpperCase()}</div>`;
                 const safeComment = String(review.comment || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 const authorNameHTML = formatDisplayNameHTML(review.name, review.email);
 
+                const myVote = (userKey && review.voters) ? review.voters[userKey] : null;
+                const likeBtnStyle = myVote === 'like' ? 'background: rgba(16,185,129,0.2); border: 1px solid #10b981; padding: 2px 8px; border-radius: 8px;' : 'padding: 2px 6px;';
+                const dislikeBtnStyle = myVote === 'dislike' ? 'background: rgba(239,68,68,0.2); border: 1px solid #ef4444; padding: 2px 8px; border-radius: 8px;' : 'padding: 2px 6px;';
+
+                const deleteAdminBtn = isAdminViewer
+                    ? `<button onclick="deleteSingleReview('${review.firebaseKey}')" class="text-red-400 text-[11px] font-bold px-2 py-0.5 rounded bg-[#0d1117]" title="Apagar comentário">🗑️</button>`
+                    : '';
+
                 feedContainer.innerHTML += `
                     <div class="glass-card p-3.5 rounded-2xl space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2.5">
                                 ${avatarHTML}
                                 <div>
@@ -1768,25 +1823,82 @@ Dica secreta: existe um código Konami ou cupom ARCADE777 que ativa o modo Overd
                                     <div class="text-[10px] text-zinc-500">${review.date || ''}</div>
                                 </div>
                             </div>
-                            <div class="text-yellow-400 text-xs font-bold">${starsHTML}</div>
+                            <div class="flex items-center gap-2">
+                                ${starsHTML}
+                                ${deleteAdminBtn}
+                            </div>
                         </div>
                         <p class="text-xs text-zinc-300">${safeComment}</p>
                         <div class="pt-2 flex items-center justify-between text-[11px] text-zinc-400" style="border-top:1px solid rgba(255,255,255,0.08);">
                             <span class="text-[10px]">Achou útil?</span>
-                            <div class="flex items-center gap-3">
-                                <button onclick="reactReview(${review.id}, 'like')" class="text-emerald-400 font-bold">👍 <span>${review.likes || 0}</span></button>
-                                <button onclick="reactReview(${review.id}, 'dislike')" class="text-red-400 font-bold">👎 <span>${review.dislikes || 0}</span></button>
+                            <div class="flex items-center gap-2">
+                                <button onclick="reactReview(${review.id}, 'like')" style="${likeBtnStyle}" class="text-emerald-400 font-bold">👍 <span>${review.likes || 0}</span></button>
+                                <button onclick="reactReview(${review.id}, 'dislike')" style="${dislikeBtnStyle}" class="text-red-400 font-bold">👎 <span>${review.dislikes || 0}</span></button>
                             </div>
                         </div>
                     </div>
                 `;
             });
         }
+
         function reactReview(id, type) {
+            if (!currentUser || currentUser.email === 'cliente@arcadezone.com') {
+                showToast('Faça login para votar nas avaliações!', '⚠️');
+                openLoginModal();
+                return;
+            }
+
             const review = reviewsList.find(r => r.id === id);
             if (!review || !review.firebaseKey) return;
-            const field = type === 'like' ? 'likes' : 'dislikes';
-            db.ref(`reviews/${review.firebaseKey}/${field}`).transaction(curr => (curr || 0) + 1);
+
+            const userKey = getSafeEmailKey(currentUser.email);
+            const voteRef = db.ref(`reviews/${review.firebaseKey}/voters/${userKey}`);
+            const reviewRef = db.ref(`reviews/${review.firebaseKey}`);
+
+            voteRef.once('value').then((snap) => {
+                const prevVote = snap.val();
+
+                if (prevVote === type) {
+                    voteRef.remove();
+                    const field = type === 'like' ? 'likes' : 'dislikes';
+                    reviewRef.child(field).transaction(curr => Math.max(0, (curr || 0) - 1));
+                    showToast('Voto removido.', 'ℹ️');
+                } else {
+                    voteRef.set(type);
+                    const addField = type === 'like' ? 'likes' : 'dislikes';
+                    reviewRef.child(addField).transaction(curr => (curr || 0) + 1);
+
+                    if (prevVote) {
+                        const subField = prevVote === 'like' ? 'likes' : 'dislikes';
+                        reviewRef.child(subField).transaction(curr => Math.max(0, (curr || 0) - 1));
+                    }
+                    showToast(type === 'like' ? 'Marcado como útil!' : 'Voto registrado.', '👍');
+                }
+            });
+        }
+
+        function resetReviewsVotes() {
+            reviewsList.forEach(r => {
+                if (r.firebaseKey) {
+                    db.ref(`reviews/${r.firebaseKey}`).update({
+                        likes: 0,
+                        dislikes: 0,
+                        voters: null
+                    });
+                }
+            });
+            showToast('Todos os likes e dislikes do Mural foram zerados!', '🧹');
+        }
+
+        function clearAllReviews() {
+            reviewsRef.remove();
+            showToast('Todas as avaliações do Mural foram apagadas!', '🗑️');
+        }
+
+        function deleteSingleReview(firebaseKey) {
+            if (!firebaseKey) return;
+            db.ref(`reviews/${firebaseKey}`).remove();
+            showToast('Avaliação removida!', '🗑️');
         }
 
         // =====================================================================
