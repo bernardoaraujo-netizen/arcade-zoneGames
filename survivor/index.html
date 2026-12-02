@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dead Zone: Survival 2D - ArcadeZone</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #090b0e; font-family: 'Inter', sans-serif; color: #f4f4f5; }
+        canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+        /* HUD Superior Esquerda (Status Sobrevivência + Relógio) */
+        #hud-top-left {
+            position: fixed; top: 12px; left: 12px; z-index: 20;
+            display: flex; gap: 10px; align-items: flex-start; pointer-events: none;
+        }
+        .watch-box {
+            background: rgba(15, 23, 42, 0.9); border: 2px solid #475569; border-radius: 14px;
+            padding: 8px 12px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        .watch-time { font-family: 'Orbitron', monospace; font-size: 15px; font-weight: 900; color: #38bdf8; }
+        .watch-day { font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+
+        .bars-box {
+            background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 14px; padding: 8px 12px; width: 165px; space-y: 5px;
+        }
+        .stat-row { margin-bottom: 5px; }
+        .stat-row:last-child { margin-bottom: 0; }
+        .stat-lbl { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; margin-bottom: 2px; }
+        .bar-bg { width: 100%; height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+        .bar-fill { height: 100%; transition: width 0.2s; }
+
+        /* HUD Superior Direita (Nível, Kills, Botões) */
+        #hud-top-right {
+            position: fixed; top: 12px; right: 12px; z-index: 20;
+            display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+        }
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.15);
+            padding: 6px 12px; border-radius: 12px; font-size: 11px; font-weight: 900;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .btn-ui {
+            background: rgba(30, 41, 59, 0.95); border: 1px solid #475569; color: #fff;
+            padding: 7px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+        }
+        .btn-ui:hover { border-color: #38bdf8; }
+
+        /* Hotbar Inferior (Estilo Zelter / Fury Survivor) */
+        #hotbar {
+            position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+            display: flex; gap: 6px; background: rgba(15, 23, 42, 0.92);
+            padding: 7px; border-radius: 16px; border: 2px solid #334155;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.75);
+        }
+        .slot {
+            width: 54px; height: 54px; background: #0f172a; border: 2px solid #334155;
+            border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            position: relative; cursor: pointer; transition: transform 0.1s, border-color 0.15s;
+        }
+        .slot.active { border-color: #facc15; background: rgba(250, 204, 21, 0.12); transform: translateY(-3px); }
+        .slot-key { position: absolute; top: 3px; left: 5px; font-size: 9px; font-weight: 900; color: #64748b; }
+        .slot-icon { font-size: 22px; }
+        .slot-qty { position: absolute; bottom: 2px; right: 5px; font-size: 10px; font-weight: 900; color: #38bdf8; }
+
+        /* Modal de Craft */
+        #craft-modal, #gameover-modal, #start-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.82); backdrop-filter: blur(8px);
+            z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .hidden { display: none !important; }
+        .panel-box {
+            background: #111827; border: 2px solid #374151; border-radius: 22px;
+            max-width: 420px; width: 100%; padding: 20px; space-y: 12px;
+        }
+        .craft-item {
+            background: #1f2937; border: 1px solid #374151; border-radius: 14px;
+            padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; margin-top: 8px;
+        }
+        .craft-btn {
+            background: #10b981; color: #000; font-weight: 900; border: none;
+            padding: 7px 12px; border-radius: 9px; font-size: 11px; cursor: pointer;
+        }
+        .craft-btn:disabled { background: #374151; color: #9ca3af; cursor: not-allowed; }
+
+        /* Controles Touch Mobile */
+        #mobile-controls { display: none; }
+        @media (pointer: coarse), (max-width: 768px) {
+            #mobile-controls { display: block; }
+            #hotbar { bottom: 10px; transform: translateX(-50%) scale(0.88); }
+        }
+        #joy-zone {
+            position: fixed; bottom: 80px; left: 20px; width: 110px; height: 110px;
+            border-radius: 50%; background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.2); z-index: 30;
+        }
+        #joy-stick {
+            position: absolute; top: 35px; left: 35px; width: 40px; height: 40px;
+            border-radius: 50%; background: rgba(56, 189, 248, 0.7);
+        }
+        #mobile-actions {
+            position: fixed; bottom: 80px; right: 20px; z-index: 30; display: flex; flex-direction: column; gap: 10px;
+        }
+        .mob-btn {
+            width: 58px; height: 58px; border-radius: 50%; font-size: 22px; font-weight: 900;
+            border: 2px solid rgba(255,255,255,0.3); color: #fff; display: flex; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Superior Esquerda -->
+    <div id="hud-top-left">
+        <div class="watch-box">
+            <div class="watch-time" id="hud-clock">14:20</div>
+            <div class="watch-day" id="hud-day">DIA 1 • HORDA 1</div>
+        </div>
+        <div class="bars-box">
+            <div class="stat-row">
+                <div class="stat-lbl"><span style="color:#f87171;">❤️ VIDA</span><span id="val-hp">100/100</span></div>
+                <div class="bar-bg"><div id="bar-hp" class="bar-fill" style="width:100%; background:#ef4444;"></div></div>
+            </div>
+            <div class="stat-row">
+                <div class="stat-lbl"><span style="color:#fbbf24;">🍖 FOME</span><span id="val-hunger">100%</span></div>
+                <div class="bar-bg"><div id="bar-hunger" class="bar-fill" style="width:100%; background:#f59e0b;"></div></div>
+            </div>
+            <div class="stat-row">
+                <div class="stat-lbl"><span style="color:#38bdf8;">💧 SEDE</span><span id="val-thirst">100%</span></div>
+                <div class="bar-bg"><div id="bar-thirst" class="bar-fill" style="width:100%; background:#0ea5e9;"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD Superior Direita -->
+    <div id="hud-top-right">
+        <div class="hud-pill">
+            <span style="color:#facc15;">⭐ LV. <b id="hud-lvl">1</b></span>
+            <span>|</span>
+            <span style="color:#f87171;">🧟 <b id="hud-kills">0</b></span>
+            <span>|</span>
+            <span style="color:#a3e635;">🔩 <b id="hud-scrap">4</b></span>
+        </div>
+        <div style="display:flex; gap:6px;">
+            <button class="btn-ui" onclick="toggleCraftModal()">🔨 Craft (C)</button>
+            <button class="btn-ui" onclick="interactNearby()">📦 Saquear (E)</button>
+            <a href="../index.html" class="btn-ui" style="border-color:#ef4444; color:#fca5a5;">✕ Sair</a>
+        </div>
+    </div>
+
+    <!-- Hotbar Inferior -->
+    <div id="hotbar">
+        <div class="slot active" onclick="selectSlot(0)" id="slot-0">
+            <span class="slot-key">1</span><span class="slot-icon">🏏</span><span class="slot-qty">∞</span>
+        </div>
+        <div class="slot" onclick="selectSlot(1)" id="slot-1">
+            <span class="slot-key">2</span><span class="slot-icon">🔫</span><span class="slot-qty" id="qty-pistol">24</span>
+        </div>
+        <div class="slot" onclick="selectSlot(2)" id="slot-2">
+            <span class="slot-key">3</span><span class="slot-icon">💥</span><span class="slot-qty" id="qty-rifle">45</span>
+        </div>
+        <div class="slot" onclick="useConsumable('medkit')" id="slot-3">
+            <span class="slot-key">4</span><span class="slot-icon">🩹</span><span class="slot-qty" id="qty-medkit">2</span>
+        </div>
+        <div class="slot" onclick="useConsumable('food')" id="slot-4">
+            <span class="slot-key">5</span><span class="slot-icon">🥫</span><span class="slot-qty" id="qty-food">2</span>
+        </div>
+        <div class="slot" onclick="useConsumable('water')" id="slot-5">
+            <span class="slot-key">6</span><span class="slot-icon">🧴</span><span class="slot-qty" id="qty-water">2</span>
+        </div>
+    </div>
+
+    <!-- Controles Touch Celular -->
+    <div id="mobile-controls">
+        <div id="joy-zone"><div id="joy-stick"></div></div>
+        <div id="mobile-actions">
+            <button class="mob-btn" style="background:rgba(239,68,68,0.8);" ontouchstart="mobileAttack()">🎯</button>
+            <button class="mob-btn" style="background:rgba(16,185,129,0.8);" ontouchstart="interactNearby()">📦</button>
+        </div>
+    </div>
+
+    <!-- Tela Inicial -->
+    <div id="start-modal">
+        <div class="panel-box" style="text-align:center;">
+            <div style="font-size:44px; margin-bottom:6px;">🧟‍♂️🏙️</div>
+            <h1 style="font-family:'Orbitron',sans-serif; font-size:20px; color:#f87171; font-weight:900;">DEAD ZONE: SURVIVAL 2D</h1>
+            <p style="font-size:12px; color:#9ca3af; margin-top:6px; line-height:1.5;">
+                Explore a cidade infectada, saqueie carros e caixas de suprimentos, fabrique munição e sobreviva às hordas noturnas!
+            </p>
+            <div style="background:#1f2937; padding:10px; border-radius:12px; font-size:11px; color:#d1d5db; margin:12px 0; text-align:left;">
+                <div><b>⌨️ Mover:</b> W, A, S, D ou Setas (Joystick no celular)</div>
+                <div><b>🎯 Atacar / Atirar:</b> Clique do Mouse (ou botão 🎯)</div>
+                <div><b>📦 Saquear Caixas / Carros:</b> Tecla E</div>
+                <div><b>🔨 Fabricar Itens (Craft):</b> Tecla C</div>
+            </div>
+            <button onclick="startGame()" style="width:100%; background:#ef4444; color:#fff; font-weight:900; padding:13px; border:none; border-radius:12px; font-size:13px; cursor:pointer; text-transform:uppercase;">
+                ▶ Entrar na Zona Infectada
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Craft -->
+    <div id="craft-modal" class="hidden">
+        <div class="panel-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2 style="font-family:'Orbitron',sans-serif; font-size:15px; color:#38bdf8;">🔨 BANCADA DE CRAFT</h2>
+                <button onclick="toggleCraftModal()" style="background:none; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <p style="font-size:11px; color:#9ca3af; margin-top:4px;">Sucata disponível: <b style="color:#a3e635;" id="craft-scrap-lbl">4</b> peças</p>
+
+            <div class="craft-item">
+                <div>
+                    <div style="font-size:12px; font-weight:800;">🩹 Kit Médico (+45 Vida)</div>
+                    <div style="font-size:10px; color:#9ca3af;">Custo: 3 Sucatas</div>
+                </div>
+                <button class="craft-btn" onclick="craftItem('medkit', 3)">Fabricar</button>
+            </div>
+
+            <div class="craft-item">
+                <div>
+                    <div style="font-size:12px; font-weight:800;">🔫 Munição Pistola (+15 balas)</div>
+                    <div style="font-size:10px; color:#9ca3af;">Custo: 2 Sucatas</div>
+                </div>
+                <button class="craft-btn" onclick="craftItem('pistol', 2)">Fabricar</button>
+            </div>
+
+            <div class="craft-item">
+                <div>
+                    <div style="font-size:12px; font-weight:800;">💥 Munição Rifle (+30 balas)</div>
+                    <div style="font-size:10px; color:#9ca3af;">Custo: 4 Sucatas</div>
+                </div>
+                <button class="craft-btn" onclick="craftItem('rifle', 4)">Fabricar</button>
+            </div>
+
+            <div class="craft-item">
+                <div>
+                    <div style="font-size:12px; font-weight:800;">💣 Granada Incendiária (Tecla G)</div>
+                    <div style="font-size:10px; color:#9ca3af;">Custo: 5 Sucatas</div>
+                </div>
+                <button class="craft-btn" onclick="craftItem('grenade', 5)">Fabricar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela Game Over -->
+    <div id="gameover-modal" class="hidden">
+        <div class="panel-box" style="text-align:center;">
+            <div style="font-size:42px;">💀</div>
+            <h2 style="font-family:'Orbitron',sans-serif; font-size:20px; color:#ef4444; font-weight:900;">VOCÊ FOI INFECTADO!</h2>
+            <p id="go-stats" style="font-size:12px; color:#d1d5db; margin:10px 0;"></p>
+            <button onclick="location.reload()" style="width:100%; background:#10b981; color:#000; font-weight:900; padding:12px; border:none; border-radius:12px; font-size:12px; cursor:pointer; text-transform:uppercase; margin-bottom:8px;">
+                🔄 Jogar Novamente
+            </button>
+            <a href="../index.html" style="display:block; width:100%; background:#1f2937; color:#fff; font-weight:800; padding:11px; border-radius:12px; font-size:12px; text-decoration:none;">
+                🏠 Voltar para ArcadeZone
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Conexão Firebase para enviar pontos ao Ranking da Turma
+        firebase.initializeApp({ databaseURL: "https://arcadezonegames-default-rtdb.firebaseio.com/" });
+        const db = firebase.database();
+
+        function rewardRankingPoints(pts) {
+            try {
+                const u = JSON.parse(localStorage.getItem('az_user'));
+                if (!u || !u.email || u.email === 'cliente@arcadezone.com') return;
+                const key = u.email.toLowerCase().trim().replace(/[.#$\[\]]/g, '_');
+                db.ref(`leaderboard/${key}`).transaction((curr) => {
+                    const prev = curr || { name: u.name, photo: u.photo || null, points: 0, wins: 0 };
+                    return {
+                        name: u.name,
+                        photo: u.photo || prev.photo || null,
+                        points: (prev.points || 0) + pts,
+                        wins: (prev.wins || 0) + 1
+                    };
+                });
+            } catch (e) {}
+        }
+
+        // Síntese Sonora Web Audio API
+        let audioCtx = null;
+        function playSfx(type) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                if (type === 'shoot') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.09);
+                    gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.09);
+                } else if (type === 'bat') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(55, audioCtx.currentTime + 0.12);
+                    gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+                } else if (type === 'loot') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(780, audioCtx.currentTime + 0.07);
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.18);
+                }
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.18);
+            } catch (e) {}
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        let gameRunning = false;
+        const WORLD_SIZE = 2200;
+
+        const player = {
+            x: 1100, y: 1100, speed: 3.4, angle: 0,
+            hp: 100, maxHp: 100, hunger: 100, thirst: 100,
+            level: 1, xp: 0, kills: 0,
+            slot: 0, swingAnim: 0,
+            inv: { pistol: 24, rifle: 45, medkit: 2, food: 2, water: 2, scrap: 4, grenades: 1 }
+        };
+
+        let gameMinutes = 14 * 60 + 20; // Começa às 14:20 como na imagem
+        let dayCount = 1;
+        let waveCount = 1;
+
+        const keys = {};
+        let mouseX = canvas.width / 2, mouseY = canvas.height / 2;
+        let joyVec = { x: 0, y: 0 };
+
+        // Obstáculos urbanos (Prédios, Carros Abandonados, Barricadas)
+        const obstacles = [
+            { x: 650, y: 550, w: 320, h: 210, type: 'building', label: 'MERCADO' },
+            { x: 1320, y: 520, w: 340, h: 220, type: 'building', label: 'DELEGACIA' },
+            { x: 680, y: 1350, w: 300, h: 200, type: 'building', label: 'OFICINA' },
+            { x: 1350, y: 1360, w: 310, h: 210, type: 'building', label: 'FARMÁCIA' },
+            { x: 1020, y: 920, w: 72, h: 40, type: 'car', color: '#2563eb' },
+            { x: 1180, y: 1190, w: 74, h: 42, type: 'car', color: '#dc2626' },
+            { x: 890, y: 1120, w: 68, h: 38, type: 'car', color: '#16a34a' },
+            { x: 1240, y: 840, w: 70, h: 40, type: 'car', color: '#eab308' },
+            { x: 1060, y: 1030, w: 55, h: 16, type: 'barricade' },
+            { x: 1130, y: 1030, w: 55, h: 16, type: 'barricade' }
+        ];
+
+        // Caixas de suprimentos espalhadas
+        let crates = [];
+        function spawnCrates(count) {
+            for (let i = 0; i < count; i++) {
+                let cx = 250 + Math.random() * (WORLD_SIZE - 500);
+                let cy = 250 + Math.random() * (WORLD_SIZE - 500);
+                if (!collidesObstacle(cx, cy, 22)) {
+                    crates.push({ x: cx, y: cy, opened: false });
+                }
+            }
+        }
+        spawnCrates(24);
+
+        let zombies = [];
+        let bullets = [];
+        let drops = [];
+        let floatingTexts = [];
+        let bloodSplats = [];
+        let fires = [];
+
+        function spawnZombieWave(amount) {
+            for (let i = 0; i < amount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 480 + Math.random() * 450;
+                const zx = Math.max(80, Math.min(WORLD_SIZE - 80, player.x + Math.cos(angle) * dist));
+                const zy = Math.max(80, Math.min(WORLD_SIZE - 80, player.y + Math.sin(angle) * dist));
+                const isBrute = Math.random() < Math.min(0.35, waveCount * 0.06);
+                zombies.push({
+                    x: zx, y: zy,
+                    hp: isBrute ? 130 + waveCount * 20 : 45 + waveCount * 8,
+                    maxHp: isBrute ? 130 + waveCount * 20 : 45 + waveCount * 8,
+                    speed: isBrute ? 1.15 : 1.55 + Math.random() * 0.5,
+                    radius: isBrute ? 22 : 14,
+                    isBrute,
+                    hitFlash: 0
+                });
+            }
+        }
+
+        function collidesObstacle(nx, ny, r) {
+            if (nx < r || ny < r || nx > WORLD_SIZE - r || ny > WORLD_SIZE - r) return true;
+            for (const o of obstacles) {
+                if (nx + r > o.x && nx - r < o.x + o.w && ny + r > o.y && ny - r < o.y + o.h) return true;
+            }
+            return false;
+        }
+
+        function addFloatingText(x, y, text, color = '#facc15') {
+            floatingTexts.push({ x, y, text, color, life: 45 });
+        }
+
+        function selectSlot(idx) {
+            player.slot = idx;
+            document.querySelectorAll('.slot').forEach((s, i) => {
+                s.classList.toggle('active', i === idx);
+            });
+        }
+
+        function useConsumable(type) {
+            if (type === 'medkit' && player.inv.medkit > 0) {
+                player.inv.medkit--;
+                player.hp = Math.min(player.maxHp, player.hp + 45);
+                addFloatingText(player.x, player.y - 20, '+45 VIDA', '#4ade80');
+                playSfx('loot');
+            } else if (type === 'food' && player.inv.food > 0) {
+                player.inv.food--;
+                player.hunger = Math.min(100, player.hunger + 40);
+                player.hp = Math.min(player.maxHp, player.hp + 10);
+                addFloatingText(player.x, player.y - 20, '+40% FOME', '#fbbf24');
+                playSfx('loot');
+            } else if (type === 'water' && player.inv.water > 0) {
+                player.inv.water--;
+                player.thirst = Math.min(100, player.thirst + 45);
+                addFloatingText(player.x, player.y - 20, '+45% SEDE', '#38bdf8');
+                playSfx('loot');
+            }
+            updateHUD();
+        }
+
+        function toggleCraftModal() {
+            const m = document.getElementById('craft-modal');
+            document.getElementById('craft-scrap-lbl').textContent = player.inv.scrap;
+            m.classList.toggle('hidden');
+        }
+
+        function craftItem(type, cost) {
+            if (player.inv.scrap < cost) return;
+            player.inv.scrap -= cost;
+            if (type === 'medkit') player.inv.medkit++;
+            if (type === 'pistol') player.inv.pistol += 15;
+            if (type === 'rifle') player.inv.rifle += 30;
+            if (type === 'grenade') player.inv.grenades++;
+            document.getElementById('craft-scrap-lbl').textContent = player.inv.scrap;
+            playSfx('loot');
+            addFloatingText(player.x, player.y - 24, 'ITEM FABRICADO!', '#38bdf8');
+            updateHUD();
+        }
+
+        function interactNearby() {
+            for (const c of crates) {
+                if (!c.opened && Math.hypot(player.x - c.x, player.y - c.y) < 55) {
+                    c.opened = true;
+                    playSfx('loot');
+                    const r = Math.random();
+                    if (r < 0.3) {
+                        player.inv.pistol += 12; player.inv.scrap += 2;
+                        addFloatingText(c.x, c.y - 15, '+12 Balas & +2 Sucata', '#38bdf8');
+                    } else if (r < 0.6) {
+                        player.inv.rifle += 20; player.inv.food += 1;
+                        addFloatingText(c.x, c.y - 15, '+20 Rifle & +1 Lata', '#fbbf24');
+                    } else if (r < 0.85) {
+                        player.inv.medkit += 1; player.inv.water += 1;
+                        addFloatingText(c.x, c.y - 15, '+1 Kit Médico & +1 Água', '#4ade80');
+                    } else {
+                        player.inv.scrap += 4;
+                        addFloatingText(c.x, c.y - 15, '+4 Sucatas!', '#a3e635');
+                    }
+                    updateHUD();
+                    return;
+                }
+            }
+        }
+
+        function throwGrenade() {
+            if (player.inv.grenades <= 0) return;
+            player.inv.grenades--;
+            const tx = player.x + Math.cos(player.angle) * 140;
+            const ty = player.y + Math.sin(player.angle) * 140;
+            fires.push({ x: tx, y: ty, radius: 95, life: 180 });
+            playSfx('shoot');
+            addFloatingText(tx, ty - 20, '🔥 BOMBA INCENDIÁRIA!', '#f97316');
+        }
+
+        function performAttack() {
+            if (!gameRunning || !document.getElementById('craft-modal').classList.contains('hidden')) return;
+
+            if (player.slot === 0) {
+                // Taco de Beisebol (Corpo a corpo em arco)
+                player.swingAnim = 12;
+                playSfx('bat');
+                for (let i = zombies.length - 1; i >= 0; i--) {
+                    const z = zombies[i];
+                    const dist = Math.hypot(z.x - player.x, z.y - player.y);
+                    const angDiff = Math.abs(Math.atan2(z.y - player.y, z.x - player.x) - player.angle);
+                    if (dist < 62 && (angDiff < 1.1 || angDiff > Math.PI * 2 - 1.1)) {
+                        damageZombie(i, 32, 14);
+                    }
+                }
+            } else if (player.slot === 1 && player.inv.pistol > 0) {
+                player.inv.pistol--;
+                playSfx('shoot');
+                bullets.push({
+                    x: player.x + Math.cos(player.angle) * 18,
+                    y: player.y + Math.sin(player.angle) * 18,
+                    vx: Math.cos(player.angle) * 12,
+                    vy: Math.sin(player.angle) * 12,
+                    dmg: 36, life: 45
+                });
+            } else if (player.slot === 2 && player.inv.rifle > 0) {
+                player.inv.rifle--;
+                playSfx('shoot');
+                const spread = (Math.random() - 0.5) * 0.08;
+                bullets.push({
+                    x: player.x + Math.cos(player.angle) * 20,
+                    y: player.y + Math.sin(player.angle) * 20,
+                    vx: Math.cos(player.angle + spread) * 15,
+                    vy: Math.sin(player.angle + spread) * 15,
+                    dmg: 48, life: 55
+                });
+            }
+            updateHUD();
+        }
+
+        function damageZombie(idx, dmg, knockback) {
+            const z = zombies[idx];
+            if (!z) return;
+            z.hp -= dmg;
+            z.hitFlash = 6;
+            const ang = Math.atan2(z.y - player.y, z.x - player.x);
+            z.x += Math.cos(ang) * knockback;
+            z.y += Math.sin(ang) * knockback;
+            bloodSplats.push({ x: z.x, y: z.y, r: 6 + Math.random() * 8 });
+            if (bloodSplats.length > 90) bloodSplats.shift();
+
+            if (z.hp <= 0) {
+                player.kills++;
+                const xpGain = z.isBrute ? 60 : 25;
+                player.xp += xpGain;
+                addFloatingText(z.x, z.y - 10, `+${xpGain} EXP`, '#c084fc');
+
+                // Drop de suprimentos no chão
+                if (Math.random() < 0.45) {
+                    const types = ['scrap', 'pistol', 'food', 'water'];
+                    drops.push({ x: z.x, y: z.y, type: types[Math.floor(Math.random() * types.length)] });
+                }
+
+                if (player.xp >= player.level * 120) {
+                    player.level++;
+                    player.maxHp += 15;
+                    player.hp = player.maxHp;
+                    addFloatingText(player.x, player.y - 30, `LEVEL UP! LV.${player.level}`, '#facc15');
+                    rewardRankingPoints(50);
+                }
+                zombies.splice(idx, 1);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('val-hp').textContent = `${Math.max(0, Math.round(player.hp))}/${player.maxHp}`;
+            document.getElementById('bar-hp').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            document.getElementById('val-hunger').textContent = `${Math.round(player.hunger)}%`;
+            document.getElementById('bar-hunger').style.width = `${player.hunger}%`;
+            document.getElementById('val-thirst').textContent = `${Math.round(player.thirst)}%`;
+            document.getElementById('bar-thirst').style.width = `${player.thirst}%`;
+
+            document.getElementById('hud-lvl').textContent = player.level;
+            document.getElementById('hud-kills').textContent = player.kills;
+            document.getElementById('hud-scrap').textContent = player.inv.scrap;
+
+            document.getElementById('qty-pistol').textContent = player.inv.pistol;
+            document.getElementById('qty-rifle').textContent = player.inv.rifle;
+            document.getElementById('qty-medkit').textContent = player.inv.medkit;
+            document.getElementById('qty-food').textContent = player.inv.food;
+            document.getElementById('qty-water').textContent = player.inv.water;
+        }
+
+        function startGame() {
+            document.getElementById('start-modal').classList.add('hidden');
+            gameRunning = true;
+            spawnZombieWave(10);
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Eventos Teclado & Mouse
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key === '1') selectSlot(0);
+            if (e.key === '2') selectSlot(1);
+            if (e.key === '3') selectSlot(2);
+            if (e.key === '4') useConsumable('medkit');
+            if (e.key === '5') useConsumable('food');
+            if (e.key === '6') useConsumable('water');
+            if (e.key.toLowerCase() === 'e') interactNearby();
+            if (e.key.toLowerCase() === 'c') toggleCraftModal();
+            if (e.key.toLowerCase() === 'g') throwGrenade();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            player.angle = Math.atan2(mouseY - canvas.height / 2, mouseX - canvas.width / 2);
+        });
+        canvas.addEventListener('mousedown', performAttack);
+
+        // Joystick Mobile
+        const joyZone = document.getElementById('joy-zone');
+        const joyStick = document.getElementById('joy-stick');
+        joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = joyZone.getBoundingClientRect();
+            const t = e.touches[0];
+            let dx = t.clientX - (rect.left + 55);
+            let dy = t.clientY - (rect.top + 55);
+            const dist = Math.min(35, Math.hypot(dx, dy));
+            const ang = Math.atan2(dy, dx);
+            joyVec.x = (Math.cos(ang) * dist) / 35;
+            joyVec.y = (Math.sin(ang) * dist) / 35;
+            joyStick.style.transform = `translate(${joyVec.x * 32}px, ${joyVec.y * 32}px)`;
+            if (dist > 5) player.angle = ang;
+        }, { passive: false });
+        joyZone.addEventListener('touchend', () => {
+            joyVec = { x: 0, y: 0 };
+            joyStick.style.transform = 'translate(0px, 0px)';
+        });
+        window.mobileAttack = () => {
+            // Mira automaticamente no zumbi mais próximo no celular
+            let nearest = null, minD = 320;
+            for (const z of zombies) {
+                const d = Math.hypot(z.x - player.x, z.y - player.y);
+                if (d < minD) { minD = d; nearest = z; }
+            }
+            if (nearest) player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+            performAttack();
+        };
+
+        let tickCounter = 0;
+        function update() {
+            tickCounter++;
+
+            // Relógio e metabolismo (Fome e Sede)
+            if (tickCounter % 30 === 0) {
+                gameMinutes++;
+                if (gameMinutes >= 24 * 60) { gameMinutes = 0; dayCount++; }
+                const hh = String(Math.floor(gameMinutes / 60)).padStart(2, '0');
+                const mm = String(gameMinutes % 60).padStart(2, '0');
+                document.getElementById('hud-clock').textContent = `${hh}:${mm}`;
+                document.getElementById('hud-day').textContent = `DIA ${dayCount} • HORDA ${waveCount}`;
+
+                player.hunger = Math.max(0, player.hunger - 0.35);
+                player.thirst = Math.max(0, player.thirst - 0.5);
+                if (player.hunger === 0 || player.thirst === 0) player.hp -= 1.2;
+                updateHUD();
+            }
+
+            // Nova horda automática
+            if (zombies.length === 0) {
+                waveCount++;
+                spawnZombieWave(8 + waveCount * 3);
+                spawnCrates(4);
+                addFloatingText(player.x, player.y - 35, `⚠️ HORDA ${waveCount} CHEGANDO!`, '#ef4444');
+            }
+
+            // Movimento do Jogador
+            let vx = joyVec.x, vy = joyVec.y;
+            if (keys['w'] || keys['arrowup']) vy -= 1;
+            if (keys['s'] || keys['arrowdown']) vy += 1;
+            if (keys['a'] || keys['arrowleft']) vx -= 1;
+            if (keys['d'] || keys['arrowright']) vx += 1;
+
+            if (vx !== 0 || vy !== 0) {
+                const len = Math.hypot(vx, vy);
+                vx = (vx / len) * player.speed;
+                vy = (vy / len) * player.speed;
+                if (!collidesObstacle(player.x + vx, player.y, 14)) player.x += vx;
+                if (!collidesObstacle(player.x, player.y + vy, 14)) player.y += vy;
+            }
+
+            if (player.swingAnim > 0) player.swingAnim--;
+
+            // Coleta de Drops no chão
+            for (let i = drops.length - 1; i >= 0; i--) {
+                const d = drops[i];
+                if (Math.hypot(player.x - d.x, player.y - d.y) < 30) {
+                    playSfx('loot');
+                    if (d.type === 'scrap') { player.inv.scrap += 2; addFloatingText(d.x, d.y, '+2 Sucata', '#a3e635'); }
+                    if (d.type === 'pistol') { player.inv.pistol += 8; addFloatingText(d.x, d.y, '+8 Balas', '#38bdf8'); }
+                    if (d.type === 'food') { player.inv.food += 1; addFloatingText(d.x, d.y, '+1 Comida', '#fbbf24'); }
+                    if (d.type === 'water') { player.inv.water += 1; addFloatingText(d.x, d.y, '+1 Água', '#38bdf8'); }
+                    drops.splice(i, 1);
+                    updateHUD();
+                }
+            }
+
+            // Projéteis
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx; b.y += b.vy; b.life--;
+                if (b.life <= 0 || collidesObstacle(b.x, b.y, 3)) { bullets.splice(i, 1); continue; }
+                for (let j = zombies.length - 1; j >= 0; j--) {
+                    const z = zombies[j];
+                    if (Math.hypot(b.x - z.x, b.y - z.y) < z.radius + 4) {
+                        damageZombie(j, b.dmg, 8);
+                        bullets.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+
+            // Áreas de Fogo (Granadas)
+            for (let i = fires.length - 1; i >= 0; i--) {
+                const f = fires[i];
+                f.life--;
+                if (tickCounter % 15 === 0) {
+                    for (let j = zombies.length - 1; j >= 0; j--) {
+                        if (Math.hypot(zombies[j].x - f.x, zombies[j].y - f.y) < f.radius) {
+                            damageZombie(j, 25, 2);
+                        }
+                    }
+                }
+                if (f.life <= 0) fires.splice(i, 1);
+            }
+
+            // IA dos Zumbis
+            for (const z of zombies) {
+                if (z.hitFlash > 0) z.hitFlash--;
+                const ang = Math.atan2(player.y - z.y, player.x - z.x);
+                const zx = Math.cos(ang) * z.speed;
+                const zy = Math.sin(ang) * z.speed;
+                if (!collidesObstacle(z.x + zx, z.y, z.radius)) z.x += zx;
+                if (!collidesObstacle(z.x, z.y + zy, z.radius)) z.y += zy;
+
+                if (Math.hypot(player.x - z.x, player.y - z.y) < z.radius + 14) {
+                    player.hp -= z.isBrute ? 0.55 : 0.3;
+                    if (tickCounter % 15 === 0) updateHUD();
+                }
+            }
+
+            // Textos flutuantes
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                floatingTexts[i].y -= 0.7;
+                floatingTexts[i].life--;
+                if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // Game Over
+            if (player.hp <= 0) {
+                gameRunning = false;
+                const pts = player.kills * 10;
+                if (pts > 0) rewardRankingPoints(pts);
+                document.getElementById('go-stats').textContent = `Você sobreviveu até o Dia ${dayCount} (Horda ${waveCount}), eliminou ${player.kills} zumbis e ganhou +${pts} PTS no Ranking!`;
+                document.getElementById('gameover-modal').classList.remove('hidden');
+            }
+        }
+
+        function draw() {
+            const camX = player.x - canvas.width / 2;
+            const camY = player.y - canvas.height / 2;
+
+            ctx.fillStyle = '#181b20';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-camX, -camY);
+
+            // Chão urbano com grade isométrica/asfalto
+            ctx.fillStyle = '#23272e';
+            ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+            // Avenidas cruzadas
+            ctx.fillStyle = '#16191e';
+            ctx.fillRect(980, 0, 260, WORLD_SIZE);
+            ctx.fillRect(0, 960, WORLD_SIZE, 260);
+
+            // Faixas amarelas da rua
+            ctx.fillStyle = '#eab308';
+            for (let y = 20; y < WORLD_SIZE; y += 70) ctx.fillRect(1108, y, 4, 34);
+            for (let x = 20; x < WORLD_SIZE; x += 70) ctx.fillRect(x, 1088, 34, 4);
+
+            // Marcas de sangue no asfalto
+            ctx.fillStyle = 'rgba(153, 27, 27, 0.65)';
+            for (const b of bloodSplats) {
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Fogo de granada
+            for (const f of fires) {
+                ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+                ctx.beginPath(); ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Caixas de suprimentos
+            for (const c of crates) {
+                ctx.fillStyle = c.opened ? '#4b5563' : '#d97706';
+                ctx.fillRect(c.x - 14, c.y - 14, 28, 28);
+                ctx.strokeStyle = c.opened ? '#374151' : '#fbbf24';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(c.x - 14, c.y - 14, 28, 28);
+                if (!c.opened && Math.hypot(player.x - c.x, player.y - c.y) < 55) {
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText('[E] SAQUEAR', c.x, c.y - 20);
+                }
+            }
+
+            // Drops no chão
+            for (const d of drops) {
+                ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
+                const icon = d.type === 'scrap' ? '🔩' : (d.type === 'pistol' ? '🔫' : (d.type === 'food' ? '🥫' : '🧴'));
+                ctx.fillText(icon, d.x, d.y + 5);
+            }
+
+            // Obstáculos (Prédios 2.5D, Carros e Barricadas)
+            for (const o of obstacles) {
+                if (o.type === 'building') {
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.fillRect(o.x + 12, o.y + 14, o.w, o.h);
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(o.x + 10, o.y + 10, o.w - 20, o.h - 20);
+                    ctx.fillStyle = '#94a3b8'; ctx.font = '900 14px Orbitron, sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(o.label, o.x + o.w / 2, o.y + o.h / 2);
+                } else if (o.type === 'car') {
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.fillRect(o.x + 5, o.y + 6, o.w, o.h);
+                    ctx.fillStyle = o.color;
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(o.x + 14, o.y + 5, o.w - 28, o.h - 10);
+                } else if (o.type === 'barricade') {
+                    ctx.fillStyle = '#ea580c';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(o.x + 10, o.y, 10, o.h);
+                    ctx.fillRect(o.x + 34, o.y, 10, o.h);
+                }
+            }
+
+            // Zumbis
+            for (const z of zombies) {
+                ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : (z.isBrute ? '#7f1d1d' : '#4d7c0f');
+                ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#1a2e05'; ctx.lineWidth = 2; ctx.stroke();
+
+                // Barra de vida do zumbi ferido
+                if (z.hp < z.maxHp) {
+                    ctx.fillStyle = '#000'; ctx.fillRect(z.x - 14, z.y - z.radius - 8, 28, 4);
+                    ctx.fillStyle = '#ef4444'; ctx.fillRect(z.x - 14, z.y - z.radius - 8, 28 * (z.hp / z.maxHp), 4);
+                }
+            }
+
+            // Jogador
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+            // Corpo
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
+            // Arma equipada
+            if (player.slot === 0) {
+                ctx.save();
+                ctx.rotate(player.swingAnim > 0 ? (player.swingAnim - 6) * 0.25 : 0);
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(10, -3, 24, 5);
+                ctx.restore();
+            } else {
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(10, -3, player.slot === 2 ? 26 : 18, 6);
+            }
+            ctx.restore();
+
+            // Projéteis
+            ctx.fillStyle = '#fef08a';
+            for (const b of bullets) {
+                ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Textos flutuantes
+            for (const ft of floatingTexts) {
+                ctx.fillStyle = ft.color;
+                ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+
+            ctx.restore();
+
+            // Efeito Noturno com Lanterna do Jogador (entre 19:00 e 05:30)
+            const hour = Math.floor(gameMinutes / 60);
+            if (hour >= 19 || hour < 6) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+                ctx.beginPath();
+                ctx.rect(0, 0, canvas.width, canvas.height);
+                ctx.arc(canvas.width / 2, canvas.height / 2, 190, 0, Math.PI * 2, true);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
